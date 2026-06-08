@@ -1,0 +1,22 @@
+environment: dev
+
+audio:
+  input_device: "MacBook Pro Microphone"
+  output_device: "MacBook Pro Speakers"
+  sample_rate: 16000
+  chunk_duration_ms: 3000
+  output_channel_map:
+    es: 0
+
+languages:
+  - code: es
+    name: Spanish
+    tts_voice: nova
+    enabled: true
+
+stt:
+  model: medium
+  language: en
+
+translation:
+  model: claude-haiku-4-5
