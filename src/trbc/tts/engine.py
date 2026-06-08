@@ -15,4 +15,4 @@ class TTSEngine:
             input=text,
             response_format="pcm",
         )
-        return response.content
+        return await response.aread()
