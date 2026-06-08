@@ -12,7 +12,7 @@ class STTEngine:
         self._model = WhisperModel(model_size, device="cpu", compute_type="int8")
 
     async def transcribe(self, audio: np.ndarray) -> str:
-        loop = asyncio.get_event_loop()
+        loop = asyncio.get_running_loop()
         return await loop.run_in_executor(self._executor, self._transcribe_sync, audio)
 
     def _transcribe_sync(self, audio: np.ndarray) -> str:
@@ -23,3 +23,6 @@ class STTEngine:
             vad_filter=True,
         )
         return " ".join(seg.text.strip() for seg in segments)
+
+    def shutdown(self) -> None:
+        self._executor.shutdown(wait=False)
