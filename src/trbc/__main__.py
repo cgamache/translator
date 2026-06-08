@@ -25,7 +25,7 @@ async def main() -> None:
         sample_rate=config.audio.sample_rate,
         max_duration_ms=config.audio.chunk_duration_ms,
     )
-    stt = STTEngine(model=config.stt.model, language=config.stt.language)
+    stt = STTEngine(model_size=config.stt.model, language=config.stt.language)
 
     enabled_languages = [lang for lang in config.languages if lang.enabled]
     num_channels = len(enabled_languages)
