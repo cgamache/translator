@@ -6,6 +6,24 @@ build-backend = "setuptools.build_meta"
 name = "trbc-translator"
 version = "0.1.0"
 requires-python = ">=3.12"
+dependencies = [
+    "faster-whisper>=1.0.0",
+    "sounddevice>=0.4.6",
+    "webrtcvad>=2.0.10",
+    "anthropic>=0.54.0",
+    "openai>=1.50.0",
+    "python-dotenv>=1.0.0",
+    "PyYAML>=6.0.1",
+    "numpy>=1.26.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=1.0.0",
+    "pytest-mock>=3.14.0",
+    "httpx>=0.27.0",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
