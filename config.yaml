@@ -1,22 +1,42 @@
-environment: dev
+environment: production
 
 audio:
+  # Run: python -c "import sounddevice; print(sounddevice.query_devices())"
+  # Use a partial device name (case-insensitive match) or integer index.
   input_device: "MacBook Pro Microphone"
   output_device: "MacBook Pro Speakers"
-  sample_rate: 16000
-  chunk_duration_ms: 3000
+
+  sample_rate: 16000       # Hz — faster-whisper requires 16kHz input
+  chunk_duration_ms: 3000  # max VAD chunk length before forced flush
+
+  # Map language code → output channel index (0-based).
+  # Single-output (mono): omit or set all to 0.
+  # Stereo example: Spanish left (0), French right (1).
   output_channel_map:
     es: 0
+    # fr: 1
+
+stt:
+  # faster-whisper model size. Larger = more accurate, slower first load.
+  # Recommended: tiny (fast, good enough for clear speech), medium (best accuracy)
+  model: tiny
+  language: en    # BCP-47 code for the spoken source language
+
+translation:
+  # Claude model used for translation.
+  # claude-haiku-4-5: cheapest, ~200ms latency
+  # claude-sonnet-4-6: higher quality, ~400ms latency
+  model: claude-haiku-4-5
 
 languages:
   - code: es
     name: Spanish
+    # OpenAI TTS voice: alloy | echo | fable | onyx | nova | shimmer
+    # nova and shimmer are warmer; alloy and echo are more neutral.
     tts_voice: nova
     enabled: true
-
-stt:
-  model: medium
-  language: en
-
-translation:
-  model: claude-haiku-4-5
+  # Uncomment to add a second language (requires stereo output):
+  # - code: fr
+  #   name: French
+  #   tts_voice: alloy
+  #   enabled: false

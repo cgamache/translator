@@ -2,7 +2,7 @@ PYTHON := .venv/bin/python
 PIP    := .venv/bin/pip
 PYTEST := .venv/bin/pytest
 
-.PHONY: install dev test test-all bench
+.PHONY: install dev test test-all bench devices
 
 install:
 	python3.12 -m venv .venv
@@ -20,3 +20,6 @@ test-all:
 
 bench:
 	$(PYTHON) scripts/bench_latency.py
+
+devices:
+	$(PYTHON) -c "import sounddevice; print(sounddevice.query_devices())"
