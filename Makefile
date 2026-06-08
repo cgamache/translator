@@ -1,17 +1,22 @@
+PYTHON := .venv/bin/python
+PIP    := .venv/bin/pip
+PYTEST := .venv/bin/pytest
+
 .PHONY: install dev test test-all bench
 
 install:
-	pip install -e .
-	pip install -r requirements.txt
+	python3.12 -m venv .venv
+	$(PIP) install -e .
+	$(PIP) install -r requirements.txt
 
 dev:
-	python -m trbc
+	$(PYTHON) -m trbc
 
 test:
-	pytest tests/unit -v
+	$(PYTEST) tests/unit -v
 
 test-all:
-	pytest tests/ -v
+	$(PYTEST) tests/ -v
 
 bench:
-	python scripts/bench_latency.py
+	$(PYTHON) scripts/bench_latency.py
