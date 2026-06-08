@@ -49,4 +49,4 @@ async def test_translate_includes_source_text_in_user_message(prompt_file):
         await translator.translate("Thank you")
 
     messages = mock_create.call_args.kwargs["messages"]
-    assert any("Thank you" in str(m) for m in messages)
+    assert messages[0]["content"] == "Thank you"
