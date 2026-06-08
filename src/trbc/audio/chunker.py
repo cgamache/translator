@@ -1,6 +1,9 @@
 import asyncio
+import logging
 import numpy as np
 import webrtcvad
+
+logger = logging.getLogger(__name__)
 
 
 class VADAwareChunker:
@@ -11,11 +14,12 @@ class VADAwareChunker:
         sample_rate: int = 16000,
         max_duration_ms: int = 3000,
         aggressiveness: int = 3,
+        silence_duration_ms: int = 300,
     ):
         self._sample_rate = sample_rate
         self._frame_size = int(sample_rate * self._FRAME_DURATION_MS / 1000)
         self._max_frames = max_duration_ms // self._FRAME_DURATION_MS
-        self._silence_trigger = 15  # 15 silent frames (~300ms) → emit
+        self._silence_trigger = silence_duration_ms // self._FRAME_DURATION_MS
         self._vad = webrtcvad.Vad(aggressiveness)
 
     def _to_pcm_bytes(self, audio: np.ndarray) -> bytes:
@@ -27,6 +31,7 @@ class VADAwareChunker:
         try:
             return self._vad.is_speech(self._to_pcm_bytes(frame), self._sample_rate)
         except Exception:
+            logger.debug("VAD error on frame", exc_info=True)
             return False
 
     async def process(self, in_queue: asyncio.Queue, out_queue: asyncio.Queue) -> None:
@@ -46,10 +51,10 @@ class VADAwareChunker:
             else:
                 silence_count += 1
 
-            max_reached = len(buffer) >= self._max_frames
+            max_reached = len(buffer) >= self._max_frames and speech_count > 0
             silence_after_speech = silence_count >= self._silence_trigger and speech_count > 0
 
-            if (max_reached or silence_after_speech) and buffer:
+            if max_reached or silence_after_speech:
                 await out_queue.put(np.concatenate(buffer))
                 buffer = []
                 speech_count = 0
