@@ -52,7 +52,7 @@ def load_config(path: Path = Path("config.yaml")) -> AppConfig:
         output_device=audio_data["output_device"],
         sample_rate=audio_data.get("sample_rate", 16000),
         chunk_duration_ms=audio_data.get("chunk_duration_ms", 3000),
-        output_channel_map=audio_data.get("output_channel_map", {}),
+        output_channel_map={str(k): v for k, v in (audio_data.get("output_channel_map") or {}).items()},
     )
 
     languages = [
@@ -62,7 +62,7 @@ def load_config(path: Path = Path("config.yaml")) -> AppConfig:
             tts_voice=lang["tts_voice"],
             enabled=lang.get("enabled", True),
         )
-        for lang in data.get("languages", [])
+        for lang in (data.get("languages") or [])
     ]
 
     stt_data = data.get("stt", {})

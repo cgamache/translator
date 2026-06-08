@@ -42,7 +42,7 @@ translation:
     assert config.translation.model == "claude-haiku-4-5"
 
 
-def test_load_config_filters_disabled_languages(tmp_path):
+def test_disabled_language_flag_is_preserved(tmp_path):
     cfg_file = tmp_path / "config.yaml"
     cfg_file.write_text("""
 environment: dev
