@@ -1,7 +1,10 @@
 import asyncio
+import logging
 import numpy as np
 import sounddevice as sd
 from trbc.config import AudioConfig
+
+logger = logging.getLogger(__name__)
 
 
 class AudioCapture:
@@ -23,9 +26,16 @@ class AudioCapture:
         raise ValueError(f"Audio device '{device}' not found. Available: {available}")
 
     def _callback(self, indata: np.ndarray, frames: int, time, status) -> None:
-        self._queue.put_nowait(indata.copy().flatten())
+        if status:
+            logger.warning(f"Audio input status: {status}")
+        try:
+            self._queue.put_nowait(indata.flatten())
+        except asyncio.QueueFull:
+            logger.warning("Audio queue full, dropping frame")
 
     def start(self) -> None:
+        if self._stream is not None:
+            return
         device_idx = self._find_device(self._config.input_device)
         block_size = int(self._config.sample_rate * self._BLOCK_DURATION_MS / 1000)
         self._stream = sd.InputStream(

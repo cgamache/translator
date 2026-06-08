@@ -40,7 +40,7 @@ def test_find_device_raises_on_unknown_name(audio_config):
             capture._find_device("Nonexistent Device")
 
 
-async def test_callback_puts_flattened_audio_on_queue(audio_config):
+def test_callback_puts_flattened_audio_on_queue(audio_config):
     queue = asyncio.Queue()
     capture = AudioCapture(audio_config, queue)
     fake_audio = np.ones((320, 1), dtype=np.float32)
