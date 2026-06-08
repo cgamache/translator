@@ -9,14 +9,13 @@ class Orchestrator:
         self._pipelines = pipelines
 
     async def run(self) -> None:
-        capture_queue: asyncio.Queue = asyncio.Queue(maxsize=50)
         chunk_queue: asyncio.Queue = asyncio.Queue(maxsize=10)
         pipeline_queues = [asyncio.Queue(maxsize=10) for _ in self._pipelines]
 
         self._capture.start()
         try:
             await asyncio.gather(
-                self._run_chunker(capture_queue, chunk_queue),
+                self._run_chunker(self._capture.queue, chunk_queue),
                 self._transcription_loop(chunk_queue, pipeline_queues),
                 *[p.run(q) for p, q in zip(self._pipelines, pipeline_queues)],
             )

@@ -15,6 +15,10 @@ class AudioCapture:
         self._queue = queue
         self._stream: sd.InputStream | None = None
 
+    @property
+    def queue(self) -> asyncio.Queue:
+        return self._queue
+
     def _find_device(self, device: str | int) -> int:
         if isinstance(device, int):
             return device

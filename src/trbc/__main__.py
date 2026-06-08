@@ -20,8 +20,7 @@ logger = logging.getLogger(__name__)
 async def main() -> None:
     config = load_config(Path("config.yaml"))
 
-    capture_queue: asyncio.Queue = asyncio.Queue(maxsize=50)
-    capture = AudioCapture(config.audio, capture_queue)
+    capture = AudioCapture(config.audio, asyncio.Queue(maxsize=50))
     chunker = VADAwareChunker(
         sample_rate=config.audio.sample_rate,
         max_duration_ms=config.audio.chunk_duration_ms,
