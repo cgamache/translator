@@ -16,10 +16,16 @@ import os
 import time
 from pathlib import Path
 
+import audioop
+import wave
+
 import numpy as np
 from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).parent.parent / ".env")
+
+_FIXTURE = Path(__file__).parent.parent / "tests" / "fixtures" / "speech_en.wav"
+_TARGET_RATE = 16000
 
 
 def _check_keys() -> None:
@@ -28,10 +34,22 @@ def _check_keys() -> None:
         raise SystemExit(f"Missing environment variables: {', '.join(missing)}\nSet them in .env or export them before running.")
 
 
-def _synthetic_speech(duration_s: float = 2.0, sample_rate: int = 16000) -> np.ndarray:
-    """440 Hz sine wave at 0.3 amplitude — simple speech-length audio fixture."""
-    t = np.linspace(0, duration_s, int(sample_rate * duration_s), dtype=np.float32)
-    return (0.3 * np.sin(2 * np.pi * 440 * t)).astype(np.float32)
+def _load_speech_fixture() -> np.ndarray:
+    """Load tests/fixtures/speech_en.wav → mono 16 kHz float32 for STTEngine."""
+    with wave.open(str(_FIXTURE)) as w:
+        n_channels = w.getnchannels()
+        sample_width = w.getsampwidth()
+        src_rate = w.getframerate()
+        raw = w.readframes(w.getnframes())
+
+    if n_channels > 1:
+        raw = audioop.tomono(raw, sample_width, 0.5, 0.5)
+
+    if src_rate != _TARGET_RATE:
+        raw, _ = audioop.ratecv(raw, sample_width, 1, src_rate, _TARGET_RATE, None)
+
+    audio = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
+    return audio
 
 
 async def _run_benchmark(model_size: str, runs: int) -> None:
@@ -45,7 +63,7 @@ async def _run_benchmark(model_size: str, runs: int) -> None:
     translator = Translator(target_language="Spanish")
     tts = TTSEngine(voice="nova")
 
-    audio = _synthetic_speech()
+    audio = _load_speech_fixture()
 
     stt_times, trans_times, tts_times, total_times = [], [], [], []
 

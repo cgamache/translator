@@ -1,14 +1,18 @@
-from pathlib import Path
 import anthropic
 
 
 class Translator:
     _MAX_TOKENS = 1024
 
-    def __init__(self, model: str, system_prompt_path: Path):
+    def __init__(self, target_language: str, model: str = "claude-haiku-4-5-20251001"):
         self._client = anthropic.AsyncAnthropic()
         self._model = model
-        self._system_prompt = Path(system_prompt_path).read_text()
+        self._system_prompt = (
+            f"You are a simultaneous interpreter. "
+            f"Translate the following spoken English into {target_language}. "
+            f"Output only the translation — no explanations, no punctuation changes, "
+            f"no commentary."
+        )
 
     async def translate(self, text: str) -> str:
         response = await self._client.messages.create(
