@@ -18,6 +18,8 @@ class AudioConfig:
     output_device: str | int
     sample_rate: int = 16000
     chunk_duration_ms: int = 3000
+    silence_duration_ms: int = 700  # silence before flushing a chunk; longer = fuller sentences
+    vad_aggressiveness: int = 2  # webrtcvad 0-3; higher = more frames judged non-speech
     output_channel_map: dict[str, int] = field(default_factory=dict)
 
 
@@ -52,6 +54,8 @@ def load_config(path: Path = Path("config.yaml")) -> AppConfig:
         output_device=audio_data["output_device"],
         sample_rate=audio_data.get("sample_rate", 16000),
         chunk_duration_ms=audio_data.get("chunk_duration_ms", 3000),
+        silence_duration_ms=audio_data.get("silence_duration_ms", 700),
+        vad_aggressiveness=audio_data.get("vad_aggressiveness", 2),
         output_channel_map={str(k): v for k, v in (audio_data.get("output_channel_map") or {}).items()},
     )
 

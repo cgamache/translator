@@ -51,6 +51,13 @@ class VADAwareChunker:
             else:
                 silence_count += 1
 
+            # During pure silence neither flush condition fires (both need speech),
+            # so without this the buffer would grow unbounded through a pause and then
+            # dump one giant chunk on resume — stalling STT and overflowing the input
+            # queue. Keep only a sliding window of the most recent frames instead.
+            if speech_count == 0 and len(buffer) > self._max_frames:
+                buffer.pop(0)
+
             max_reached = len(buffer) >= self._max_frames and speech_count > 0
             silence_after_speech = silence_count >= self._silence_trigger and speech_count > 0
 

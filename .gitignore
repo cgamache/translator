@@ -10,3 +10,5 @@ build/
 *.wav
 models/
 .DS_Store
+transcripts/
+

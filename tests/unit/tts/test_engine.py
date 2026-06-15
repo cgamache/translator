@@ -1,29 +1,43 @@
+import numpy as np
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
+
 from trbc.tts.engine import TTSEngine
 
 
-async def test_synthesize_returns_bytes():
-    fake_pcm = b"\x00\x01" * 100
-    with patch("openai.AsyncOpenAI") as mock_cls:
-        mock_response = AsyncMock()
-        mock_response.aread.return_value = fake_pcm
-        mock_cls.return_value.audio.speech.create = AsyncMock(return_value=mock_response)
-        engine = TTSEngine(voice="nova")
-        result = await engine.synthesize("Hola mundo")
-    assert result == fake_pcm
+def _int16_chunk(samples):
+    c = MagicMock()
+    c.audio_int16_bytes = np.array(samples, dtype=np.int16).tobytes()
+    return c
 
 
-async def test_synthesize_sends_correct_model_voice_format():
-    with patch("openai.AsyncOpenAI") as mock_cls:
-        mock_response = AsyncMock()
-        mock_response.aread.return_value = b"\x00" * 10
-        mock_create = AsyncMock(return_value=mock_response)
-        mock_cls.return_value.audio.speech.create = mock_create
-        engine = TTSEngine(voice="alloy")
-        await engine.synthesize("Test")
+async def test_synthesize_concatenates_chunk_bytes():
+    with patch("trbc.tts.engine.PiperVoice") as MockVoice:
+        voice = MockVoice.load.return_value
+        voice.config.sample_rate = 22050
+        voice.synthesize.return_value = [_int16_chunk([1, 2]), _int16_chunk([3, 4])]
+        engine = TTSEngine(voice="es_MX-ald-medium", models_dir="models")
+        result = await engine.synthesize("hola mundo")
 
-    kwargs = mock_create.call_args.kwargs
-    assert kwargs["model"] == "tts-1"
-    assert kwargs["voice"] == "alloy"
-    assert kwargs["response_format"] == "pcm"
+    assert np.frombuffer(result, dtype=np.int16).tolist() == [1, 2, 3, 4]
+    assert engine.SAMPLE_RATE == 22050
+
+
+async def test_load_uses_models_dir_and_voice_name():
+    with patch("trbc.tts.engine.PiperVoice") as MockVoice:
+        MockVoice.load.return_value.config.sample_rate = 22050
+        MockVoice.load.return_value.synthesize.return_value = []
+        TTSEngine(voice="es_MX-ald-medium", models_dir="models")
+
+    model_path = MockVoice.load.call_args.args[0]
+    assert str(model_path).replace("\\", "/").endswith("models/es_MX-ald-medium.onnx")
+
+
+async def test_speed_maps_to_inverse_length_scale_without_pitch_change():
+    with patch("trbc.tts.engine.PiperVoice") as MockVoice:
+        MockVoice.load.return_value.config.sample_rate = 22050
+        MockVoice.load.return_value.synthesize.return_value = []
+        TTSEngine()
+
+    syn_config = MockVoice.load.return_value.synthesize.call_args.kwargs["syn_config"]
+    assert syn_config.length_scale == pytest.approx(1.0 / TTSEngine._SPEED)

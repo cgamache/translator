@@ -3,23 +3,46 @@ environment: production
 audio:
   # Run: python -c "import sounddevice; print(sounddevice.query_devices())"
   # Use a partial device name (case-insensitive match) or integer index.
-  input_device: "MacBook Pro Microphone"
-  output_device: "MacBook Pro Speakers"
+  # Input: BlackHole 16ch captures whatever the system is playing (YouTube, etc.)
+  # Set System Settings → Sound → Output to "Virtual Audio Translator" so audio
+  # goes to both your speakers and BlackHole simultaneously.
+  input_device: "BlackHole 16ch"
+  output_device: "Chris’s AirPods Pro"
 
   sample_rate: 16000       # Hz — faster-whisper requires 16kHz input
-  chunk_duration_ms: 3000  # max VAD chunk length before forced flush
+  chunk_duration_ms: 3000  # max VAD chunk length before forced flush. Higher = fewer
+                           # mid-word cuts and more context for STT (better accuracy)
+                           # at the cost of latency. Pauses still flush sooner via
+                           # silence_duration_ms below.
 
-  # Map language code → output channel index (0-based).
-  # Single-output (mono): omit or set all to 0.
-  # Stereo example: Spanish left (0), French right (1).
+  # Silence (ms) of quiet before a chunk is flushed to STT. Too low chops
+  # sentences into fragments ("no one" / "could bind him" as separate chunks);
+  # higher waits for a real phrase boundary at the cost of latency.
+  silence_duration_ms: 700
+  # webrtcvad aggressiveness 0-3. Higher judges more frames as non-speech,
+  # which triggers premature flushes; 2 is a good balance for speech.
+  vad_aggressiveness: 2
+
+  # Map language code → BlackHole 16ch output channel (0-based, up to 15).
+  # Each language gets its own channel; downstream receivers (headphone
+  # transmitters, DAW, etc.) pick the channel they need.
   output_channel_map:
     es: 0
     # fr: 1
+    # pt: 2
+    # zh: 3
+    # ko: 4
 
 stt:
-  # faster-whisper model size. Larger = more accurate, slower first load.
-  # Recommended: tiny (fast, good enough for clear speech), medium (best accuracy)
-  model: tiny
+  # faster-whisper model. The ".en" models are English-only and noticeably more
+  # accurate on English than the same-size multilingual model, at the same speed —
+  # use them since the source is English. Accuracy/speed ladder on CPU:
+  #   base.en < small.en < medium.en (medium.en is most accurate but ~3-4x slower).
+  # medium.en was measured at ~6.5s per 3s chunk on this CPU (2x real-time) — too slow,
+  # it can't keep up. small.en runs ~1-1.5s per 3s chunk with headroom to recover.
+  # Watch the "in XXXms" in the STT log; it must stay well under chunk_duration_ms.
+  # NOTE: CTranslate2 has no AMD/ROCm support; this runs on CPU.
+  model: small.en
   language: en    # BCP-47 code for the spoken source language
 
 translation:
@@ -31,12 +54,25 @@ translation:
 languages:
   - code: es
     name: Spanish
-    # OpenAI TTS voice: alloy | echo | fable | onyx | nova | shimmer
-    # nova and shimmer are warmer; alloy and echo are more neutral.
-    tts_voice: nova
+    # Piper voice model (local), files in models/<name>.onnx. Audio samples of the
+    # downloaded options are in samples/<name>.wav — listen and pick:
+    #   es_MX-ald-medium      Mexican male
+    #   es_ES-davefx-medium   Spain male
+    #   es_ES-sharvard-medium Spain male (deeper/mature)
+    #   es_MX-claude-high     Mexican, higher fidelity
+    # More at https://huggingface.co/rhasspy/piper-voices ; add with `make voices`.
+    tts_voice: es_ES-sharvard-medium
     enabled: true
-  # Uncomment to add a second language (requires stereo output):
+  # Add more languages by uncommenting and assigning unique channel numbers.
   # - code: fr
   #   name: French
   #   tts_voice: alloy
+  #   enabled: false
+  # - code: pt
+  #   name: Portuguese
+  #   tts_voice: shimmer
+  #   enabled: false
+  # - code: zh
+  #   name: Mandarin
+  #   tts_voice: echo
   #   enabled: false
