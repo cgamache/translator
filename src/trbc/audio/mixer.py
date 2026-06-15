@@ -111,3 +111,24 @@ class OutputMixer:
                 self._stream = None
         with self._clips_lock:
             self._clips.clear()
+
+
+class MixerChannel:
+    """Per-language view over a shared OutputMixer. Quacks like AudioOutput so
+    LanguagePipeline and the device monitor need no changes."""
+
+    def __init__(self, mixer: OutputMixer, channel: int):
+        self._mixer = mixer
+        self._channel = channel
+
+    async def play(self, pcm_bytes: bytes) -> None:
+        await self._mixer.play(self._channel, pcm_bytes)
+
+    def is_down(self) -> bool:
+        return self._mixer.is_down()
+
+    def clear_backoff(self) -> None:
+        self._mixer.clear_backoff()
+
+    def close(self) -> None:
+        self._mixer.close()
