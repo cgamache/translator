@@ -2,7 +2,7 @@ PYTHON := .venv/bin/python
 PIP    := .venv/bin/pip
 PYTEST := .venv/bin/pytest
 
-.PHONY: install dev dev-transcripts test test-all bench devices voices
+.PHONY: install dev dev-transcripts test test-all bench devices voices menubar
 
 PIPER_VOICE := es_MX-ald-medium
 
@@ -34,3 +34,7 @@ bench:
 
 devices:
 	$(PYTHON) -c "import sounddevice; print(sounddevice.query_devices())"
+
+# Run the menu-bar control surface against the repo config/models (dev).
+menubar:
+	$(PYTHON) -m trbc_menubar
