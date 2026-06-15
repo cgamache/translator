@@ -18,9 +18,9 @@ def test_enable_writes_plist_and_bootstraps(tmp_path):
     with patch("trbc_menubar.login_item.plist_path", return_value=plist), \
          patch("trbc_menubar.login_item.subprocess.run") as run:
         login_item.enable(["/Applications/TRBC Translator.app/Contents/MacOS/TRBC Translator"])
-    assert plist.exists()
-    assert login_item.is_enabled() is True
-    run.assert_called()  # launchctl bootstrap invoked
+        assert plist.exists()
+        assert login_item.is_enabled() is True
+        run.assert_called()  # launchctl bootstrap invoked
 
 
 def test_disable_removes_plist(tmp_path):
@@ -29,5 +29,5 @@ def test_disable_removes_plist(tmp_path):
     with patch("trbc_menubar.login_item.plist_path", return_value=plist), \
          patch("trbc_menubar.login_item.subprocess.run"):
         login_item.disable()
-    assert not plist.exists()
-    assert login_item.is_enabled() is False
+        assert not plist.exists()
+        assert login_item.is_enabled() is False
