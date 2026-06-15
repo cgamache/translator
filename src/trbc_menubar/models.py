@@ -95,8 +95,8 @@ def download_voice(voice_id: str, models_dir: Path, progress_cb=None) -> None:
     json_url = _URL_FORMAT.format(extension=".onnx.json", **args)
     done = _stream_to_file(onnx_url, models_dir / f"{voice_id}.onnx",
                            progress_cb, 0, 0)
-    _stream_to_file(json_url, models_dir / f"{voice_id}.onnx.json",
-                    progress_cb, done, 0)
+    done = _stream_to_file(json_url, models_dir / f"{voice_id}.onnx.json",
+                           progress_cb, done, 0)
     if progress_cb:
         progress_cb(done, done)  # ensure a terminal done==total tick
 
