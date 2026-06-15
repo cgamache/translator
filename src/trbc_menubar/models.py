@@ -1,6 +1,9 @@
 import json
+import re
 from pathlib import Path
 from urllib.request import urlopen
+
+from faster_whisper import WhisperModel
 
 
 def installed_voices(models_dir: Path) -> set[str]:
@@ -49,3 +52,66 @@ def list_catalog(loader=_default_loader) -> list[dict]:
         })
     catalog.sort(key=lambda c: (c["language"], c["id"]))
     return catalog
+
+
+# Mirrors piper.download_voices URL + pattern so we can stream with byte progress.
+_URL_FORMAT = (
+    "https://huggingface.co/rhasspy/piper-voices/resolve/main/"
+    "{lang_family}/{lang_code}/{voice_name}/{voice_quality}/"
+    "{lang_code}-{voice_name}-{voice_quality}{extension}?download=true"
+)
+_VOICE_PATTERN = re.compile(
+    r"^(?P<lang_family>[^_]+)_(?P<lang_region>[^-]+)-(?P<voice_name>.+)-(?P<voice_quality>[^-]+)$"
+)
+
+
+def _stream_to_file(url, dest, progress_cb, base_done, grand_total):
+    with urlopen(url) as response:
+        length = int(response.headers.get("Content-Length") or 0)
+        done = base_done
+        with open(dest, "wb") as f:
+            while True:
+                chunk = response.read(64 * 1024)
+                if not chunk:
+                    break
+                f.write(chunk)
+                done += len(chunk)
+                if progress_cb:
+                    progress_cb(done, grand_total or length or done)
+    return done
+
+
+def download_voice(voice_id: str, models_dir: Path, progress_cb=None) -> None:
+    m = _VOICE_PATTERN.match(voice_id.strip())
+    if not m:
+        raise ValueError(
+            f"Voice {voice_id!r} did not match pattern <lang>-<name>-<quality>")
+    lang_code = f"{m['lang_family']}_{m['lang_region']}"
+    args = {"lang_family": m["lang_family"], "lang_code": lang_code,
+            "voice_name": m["voice_name"], "voice_quality": m["voice_quality"]}
+    models_dir = Path(models_dir)
+    models_dir.mkdir(parents=True, exist_ok=True)
+    onnx_url = _URL_FORMAT.format(extension=".onnx", **args)
+    json_url = _URL_FORMAT.format(extension=".onnx.json", **args)
+    done = _stream_to_file(onnx_url, models_dir / f"{voice_id}.onnx",
+                           progress_cb, 0, 0)
+    _stream_to_file(json_url, models_dir / f"{voice_id}.onnx.json",
+                    progress_cb, done, 0)
+    if progress_cb:
+        progress_cb(done, done)  # ensure a terminal done==total tick
+
+
+def download_stt(model_size: str, models_dir: Path, progress_cb=None) -> None:
+    # huggingface_hub does not expose byte progress here; report coarse start/finish.
+    if progress_cb:
+        progress_cb(0, 1)
+    WhisperModel(model_size, device="cpu", compute_type="int8",
+                 download_root=str(models_dir))
+    if progress_cb:
+        progress_cb(1, 1)
+
+
+def repair(models_dir: Path, model_size: str, voice_ids, progress_cb=None) -> None:
+    download_stt(model_size, models_dir, progress_cb)
+    for vid in voice_ids:
+        download_voice(vid, models_dir, progress_cb)
