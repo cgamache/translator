@@ -1,7 +1,7 @@
 import threading
 from pathlib import Path
 from AppKit import (
-    NSWindow, NSScrollView, NSTextView, NSButton, NSBackingStoreBuffered,
+    NSWindow, NSScrollView, NSTextView, NSBackingStoreBuffered,
     NSWindowStyleMaskTitled, NSWindowStyleMaskClosable, NSWindowStyleMaskResizable,
     NSMakeRect,
 )
