@@ -22,8 +22,11 @@ def test_apply_devices_updates_capture_and_outputs():
     assert out_b._device == "new-out"
 
 
-def test_apply_devices_handles_mixer_with_device_attr():
+def test_apply_devices_updates_mixer_through_mixer_channels():
+    from trbc.audio.mixer import OutputMixer, MixerChannel
     capture = SimpleNamespace(_config=SimpleNamespace(input_device="old"))
-    mixer = SimpleNamespace(_device="old-out")
-    apply_devices(capture, [mixer], input_device="in", output_device="out")
-    assert mixer._device == "out"
+    mixer = OutputMixer(num_channels=2, device="old-out", sample_rate=22050)
+    outputs = [MixerChannel(mixer, 0), MixerChannel(mixer, 1)]
+    apply_devices(capture, outputs, input_device="in", output_device="new-out")
+    assert capture._config.input_device == "in"
+    assert mixer._device == "new-out"  # the real stream-owning device is updated

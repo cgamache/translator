@@ -121,6 +121,14 @@ class MixerChannel:
         self._mixer = mixer
         self._channel = channel
 
+    @property
+    def _device(self):
+        return self._mixer._device
+
+    @_device.setter
+    def _device(self, value):
+        self._mixer._device = value
+
     async def play(self, pcm_bytes: bytes) -> None:
         await self._mixer.play(self._channel, pcm_bytes)
 

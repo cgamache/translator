@@ -19,3 +19,12 @@ def test_state_methods_delegate_to_mixer():
     mixer.clear_backoff.assert_called_once()
     ch.close()
     mixer.close.assert_called_once()
+
+
+def test_device_property_proxies_to_underlying_mixer():
+    mixer = MagicMock()
+    mixer._device = "old-device"
+    ch = MixerChannel(mixer, channel=2)
+    assert ch._device == "old-device"      # reads through
+    ch._device = "new-device"
+    assert mixer._device == "new-device"    # writes through to the mixer
