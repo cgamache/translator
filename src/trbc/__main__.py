@@ -6,7 +6,9 @@ from pathlib import Path
 
 from trbc.audio.capture import AudioCapture
 from trbc.audio.chunker import VADAwareChunker
+from trbc.audio.mixer import OutputMixer, MixerChannel
 from trbc.audio.output import AudioOutput
+from trbc.audio.runtime import resolve_channels, apply_devices
 from trbc.config import load_config
 from trbc.pipeline.language_pipeline import LanguagePipeline
 from trbc.pipeline.orchestrator import Orchestrator
@@ -43,22 +45,30 @@ async def main(transcripts: bool = False) -> None:
     stt = STTEngine(model_size=config.stt.model, language=config.stt.language)
 
     enabled_languages = [lang for lang in config.languages if lang.enabled]
-    num_channels = len(enabled_languages)
+    channels = resolve_channels(enabled_languages, config.audio.output_channel_map)
+    multi = len(enabled_languages) > 1
+
+    mixer = None
+    if multi:
+        num_channels = max((ch for _, ch in channels), default=0) + 1
+        # All Piper "medium" voices are 22050 Hz; the mixer resamples to the device rate.
+        mixer = OutputMixer(num_channels=num_channels,
+                            device=config.audio.output_device, sample_rate=22050)
 
     pipelines = []
-    for i, lang in enumerate(enabled_languages):
-        channel = config.audio.output_channel_map.get(lang.code, i)
+    outputs = []
+    for (code, channel), lang in zip(channels, enabled_languages):
         translator = Translator(target_language=lang.name, model=config.translation.model)
         tts = TTSEngine(voice=lang.tts_voice)
-        output = AudioOutput(
-            channel=channel,
-            num_channels=num_channels,
-            device=config.audio.output_device,
-            sample_rate=tts.SAMPLE_RATE,
-        )
+        if multi:
+            output = MixerChannel(mixer, channel)
+        else:
+            output = AudioOutput(channel=channel, num_channels=1,
+                                 device=config.audio.output_device,
+                                 sample_rate=tts.SAMPLE_RATE)
+        outputs.append(output)
         pipelines.append(
-            LanguagePipeline(translator, tts, output, transcript=transcript, lang_code=lang.code)
-        )
+            LanguagePipeline(translator, tts, output, transcript=transcript, lang_code=code))
 
     orchestrator = Orchestrator(capture, chunker, stt, pipelines, transcript=transcript)
 
@@ -66,6 +76,17 @@ async def main(transcripts: bool = False) -> None:
     stop = loop.create_future()
     loop.add_signal_handler(signal.SIGINT, stop.set_result, None)
     loop.add_signal_handler(signal.SIGTERM, stop.set_result, None)
+
+    def _on_sighup() -> None:
+        # Re-read device names + channel map from config and reconnect WITHOUT a model
+        # reload. Translation-set changes (which languages) apply on next Start.
+        fresh = load_config(Path("config.yaml"))
+        apply_devices(capture, outputs,
+                      fresh.audio.input_device, fresh.audio.output_device)
+        orchestrator._reset_audio()
+        logger.info("SIGHUP: reconnected audio to configured devices")
+
+    loop.add_signal_handler(signal.SIGHUP, _on_sighup)
 
     # Prime Claude + OpenAI connections (and any cold-start) before listening, so
     # the first real sentence isn't slow.
