@@ -1,0 +1,47 @@
+import os
+import signal
+import subprocess
+import sys
+from pathlib import Path
+
+
+def _default_spawn(cmd, cwd, env):
+    return subprocess.Popen(cmd, cwd=cwd, env=env,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+class Controller:
+    """Owns the `python -m trbc` pipeline child: start (with the API key injected into
+    its env), stop (SIGTERM then SIGKILL), and reload (SIGHUP for live device/channel
+    reconnect). The spawn function is injected so the lifecycle logic is unit-testable."""
+
+    def __init__(self, spawn=_default_spawn, app_dir: Path = None, python: str = None):
+        self._spawn = spawn
+        self._app_dir = Path(app_dir) if app_dir else Path.cwd()
+        self._python = python or sys.executable
+        self._proc = None
+
+    def start(self, env_extra: dict) -> None:
+        if self.is_running():
+            return
+        env = dict(os.environ)
+        env.update(env_extra or {})
+        self._proc = self._spawn(
+            cmd=[self._python, "-m", "trbc"], cwd=self._app_dir, env=env)
+
+    def stop(self, timeout: float = 3.0) -> None:
+        if self._proc is None:
+            return
+        self._proc.terminate()
+        try:
+            self._proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            self._proc.kill()
+        self._proc = None
+
+    def reload(self) -> None:
+        if self.is_running():
+            self._proc.send_signal(signal.SIGHUP)
+
+    def is_running(self) -> bool:
+        return self._proc is not None and self._proc.poll() is None
