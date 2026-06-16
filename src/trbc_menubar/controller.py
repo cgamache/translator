@@ -27,7 +27,7 @@ class Controller:
         env = dict(os.environ)
         env.update(env_extra or {})
         self._proc = self._spawn(
-            cmd=[self._python, "-m", "trbc"], cwd=self._app_dir, env=env)
+            cmd=[self._python, "-m", "trbc", "--transcripts"], cwd=self._app_dir, env=env)
 
     def stop(self, timeout: float = 3.0) -> None:
         if self._proc is None:

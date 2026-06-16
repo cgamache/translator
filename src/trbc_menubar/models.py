@@ -1,9 +1,18 @@
 import json
+import os
 import re
 from pathlib import Path
 from urllib.request import urlopen
 
 from faster_whisper import WhisperModel
+
+
+def _hf_hub_cache() -> Path:
+    if os.environ.get("HF_HUB_CACHE"):
+        return Path(os.environ["HF_HUB_CACHE"])
+    if os.environ.get("HF_HOME"):
+        return Path(os.environ["HF_HOME"]) / "hub"
+    return Path.home() / ".cache" / "huggingface" / "hub"
 
 
 def installed_voices(models_dir: Path) -> set[str]:
@@ -16,7 +25,11 @@ def voice_present(models_dir: Path, voice_id: str) -> bool:
 
 def stt_present(models_dir: Path, model_size: str) -> bool:
     # faster-whisper downloads to <root>/models--Systran--faster-whisper-<size>/snapshots/*/model.bin
-    return any(Path(models_dir).glob(f"*faster-whisper-{model_size}/**/model.bin"))
+    glob_pattern = f"*faster-whisper-{model_size}/**/model.bin"
+    return (
+        any(Path(models_dir).glob(glob_pattern))
+        or any(_hf_hub_cache().glob(glob_pattern))
+    )
 
 
 def models_present(models_dir: Path, model_size: str, voice_ids) -> bool:

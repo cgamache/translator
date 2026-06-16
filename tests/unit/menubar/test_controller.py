@@ -16,7 +16,7 @@ def test_start_spawns_child_with_key_in_env_and_cwd(tmp_path):
     c = Controller(spawn=spawn, app_dir=tmp_path, python="/usr/bin/python3")
     c.start(env_extra={"ANTHROPIC_API_KEY": "sk-ant-1"})
     cmd = spawn.call_args.kwargs["cmd"]
-    assert cmd == ["/usr/bin/python3", "-m", "trbc"]
+    assert cmd == ["/usr/bin/python3", "-m", "trbc", "--transcripts"]
     assert spawn.call_args.kwargs["cwd"] == tmp_path
     assert spawn.call_args.kwargs["env"]["ANTHROPIC_API_KEY"] == "sk-ant-1"
     assert c.is_running() is True
