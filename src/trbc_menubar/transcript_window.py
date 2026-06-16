@@ -1,6 +1,6 @@
 from pathlib import Path
 from AppKit import (
-    NSWindow, NSScrollView, NSTextView, NSBackingStoreBuffered,
+    NSApp, NSWindow, NSScrollView, NSTextView, NSBackingStoreBuffered,
     NSWindowStyleMaskTitled, NSWindowStyleMaskClosable, NSWindowStyleMaskResizable,
     NSMakeRect,
 )
@@ -35,6 +35,8 @@ class TranscriptWindow:
         if self._window is None:
             self._build()
         self._window.makeKeyAndOrderFront_(None)
+        NSApp.activateIgnoringOtherApps_(True)
+        self._window.orderFrontRegardless()
 
     def is_visible(self) -> bool:
         return self._window is not None and self._window.isVisible()
@@ -49,7 +51,10 @@ class TranscriptWindow:
                 continue
             size = path.stat().st_size
             start = self._offsets.get(fname, 0)
+            if size < start:        # file was rotated/truncated — re-read from the top
+                start = 0
             if size <= start:
+                self._offsets[fname] = size
                 continue
             with open(path, "r", encoding="utf-8", errors="replace") as f:
                 f.seek(start)

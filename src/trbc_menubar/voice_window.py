@@ -1,7 +1,7 @@
 import threading
 from pathlib import Path
 from AppKit import (
-    NSWindow, NSScrollView, NSTextView, NSBackingStoreBuffered,
+    NSApp, NSWindow, NSScrollView, NSTextView, NSBackingStoreBuffered,
     NSWindowStyleMaskTitled, NSWindowStyleMaskClosable, NSWindowStyleMaskResizable,
     NSMakeRect,
 )
@@ -44,6 +44,8 @@ class VoiceWindow:
             self._catalog = []
         self._render()
         self._window.makeKeyAndOrderFront_(None)
+        NSApp.activateIgnoringOtherApps_(True)
+        self._window.orderFrontRegardless()
 
     def is_visible(self):
         return self._window is not None and self._window.isVisible()

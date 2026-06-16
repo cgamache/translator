@@ -1,4 +1,5 @@
 import logging
+import threading
 import rumps
 
 from trbc_menubar import (
@@ -10,7 +11,7 @@ from trbc_menubar.voice_window import VoiceWindow
 
 logger = logging.getLogger(__name__)
 
-IDLE, RUNNING, ERROR = "⏹ TRBC", "▶ TRBC", "⚠ TRBC"
+IDLE, RUNNING, ERROR, DOWNLOADING = "⏹ TRBC", "▶ TRBC", "⚠ TRBC", "⏳ TRBC"
 
 
 class TRBCApp(rumps.App):
@@ -19,6 +20,8 @@ class TRBCApp(rumps.App):
         self._controller = Controller(app_dir=paths.app_data_dir())
         self._transcripts = None
         self._voices = None
+        self._phase = None            # None | "downloading" | "ready" | "failed"
+        self._pending_codes = None    # transcript codes to launch with after a download
         settings.ensure_config(paths.config_path())
         self._build_menu()
         self._timer = rumps.Timer(self._tick, 1.0)
@@ -87,17 +90,23 @@ class TRBCApp(rumps.App):
         if not keychain.has_key():
             rumps.alert("Set your Anthropic API key first (Set API Key…).")
             return
+        if self._phase == "downloading" or self._controller.is_running():
+            return
         cfg = settings.read_config(paths.config_path())
         enabled = settings.enabled_translations(cfg)
         codes = [t["code"] for t in enabled]
         voice_ids = [t["tts_voice"] for t in enabled]
         stt_model = cfg.get("stt", {}).get("model", "small.en")
-        if not models.models_present(paths.models_dir(), stt_model, voice_ids):
-            self._download_blocking(stt_model, voice_ids)
-        self._controller.start(env_extra={"ANTHROPIC_API_KEY": keychain.get_key()})
-        if self._transcripts is None:
-            self._transcripts = TranscriptWindow(paths.transcripts_dir(), codes)
-        self.title = RUNNING
+        if models.models_present(paths.models_dir(), stt_model, voice_ids):
+            self._launch(codes)
+            return
+        # Download off the main thread so the UI stays responsive; _tick launches
+        # the pipeline once the download finishes.
+        self._pending_codes = codes
+        self._phase = "downloading"
+        self.title = DOWNLOADING
+        threading.Thread(target=self._download_worker,
+                         args=(stt_model, list(voice_ids), False), daemon=True).start()
 
     def _stop(self, _):
         self._controller.stop()
@@ -117,7 +126,7 @@ class TRBCApp(rumps.App):
         cfg = settings.set_translation(cfg, code, enabled=not current[code])
         settings.write_config(paths.config_path(), cfg)
         self._build_menu()  # refresh checkmarks; applies on next Start
-        rumps.notification("TRBC", "", "Translation change applies on next Start.")
+        rumps.alert("Translation change applies on the next Start.")
 
     def _show_transcripts(self, _):
         cfg = settings.read_config(paths.config_path())
@@ -136,26 +145,42 @@ class TRBCApp(rumps.App):
                             secure=True, dimensions=(360, 24)).run()
         if resp.clicked and resp.text.strip():
             keychain.set_key(resp.text.strip())
-            rumps.notification("TRBC", "", "API key saved to Keychain.")
+            rumps.alert("API key saved to Keychain.")
+
+    def _download_worker(self, stt_model, voice_ids, repair):
+        # Runs on a background thread. Must NOT touch AppKit/rumps state directly;
+        # it only sets self._phase, which the main-thread _tick reads.
+        try:
+            if repair:
+                models.repair(paths.models_dir(), stt_model, voice_ids)
+            else:
+                if not models.stt_present(paths.models_dir(), stt_model):
+                    models.download_stt(stt_model, paths.models_dir())
+                for vid in voice_ids:
+                    if not models.voice_present(paths.models_dir(), vid):
+                        models.download_voice(vid, paths.models_dir())
+            self._phase = "ready"
+        except Exception:
+            logger.exception("Model download failed")
+            self._phase = "failed"
+
+    def _launch(self, codes):
+        self._controller.start(env_extra={"ANTHROPIC_API_KEY": keychain.get_key()})
+        if self._transcripts is None:
+            self._transcripts = TranscriptWindow(paths.transcripts_dir(), codes)
+        self.title = RUNNING
 
     def _redownload(self, _):
+        if self._phase == "downloading":
+            return
         cfg = settings.read_config(paths.config_path())
         voice_ids = [t["tts_voice"] for t in settings.list_translations(cfg)]
         stt_model = cfg.get("stt", {}).get("model", "small.en")
-        self._download_blocking(stt_model, voice_ids, repair=True)
-
-    def _download_blocking(self, stt_model, voice_ids, repair=False):
-        # Coarse modal progress; downloads run synchronously before enabling Start.
-        rumps.notification("TRBC", "", "Downloading models… this can take a few minutes.")
-        if repair:
-            models.repair(paths.models_dir(), stt_model, voice_ids)
-        else:
-            if not models.stt_present(paths.models_dir(), stt_model):
-                models.download_stt(stt_model, paths.models_dir())
-            for vid in voice_ids:
-                if not models.voice_present(paths.models_dir(), vid):
-                    models.download_voice(vid, paths.models_dir())
-        rumps.notification("TRBC", "", "Models ready.")
+        self._pending_codes = None       # repair only; do not auto-start
+        self._phase = "downloading"
+        self.title = DOWNLOADING
+        threading.Thread(target=self._download_worker,
+                         args=(stt_model, list(voice_ids), True), daemon=True).start()
 
     def _toggle_login(self, sender):
         prefs = settings.load_prefs(paths.prefs_path())
@@ -185,5 +210,18 @@ class TRBCApp(rumps.App):
             self._transcripts.poll()
         if self._voices is not None:
             self._voices.poll()
-        if self.title == RUNNING and not self._controller.is_running():
-            self.title = ERROR  # child crashed
+        if self._phase == "ready":
+            self._phase = None
+            codes, self._pending_codes = self._pending_codes, None
+            if codes is not None:
+                self._launch(codes)
+            else:
+                self.title = IDLE
+        elif self._phase == "failed":
+            self._phase = None
+            self._pending_codes = None
+            rumps.alert("Model download failed. Check your connection and try again.")
+            self.title = IDLE
+        elif self._phase != "downloading" and self.title == RUNNING \
+                and not self._controller.is_running():
+            self.title = ERROR
