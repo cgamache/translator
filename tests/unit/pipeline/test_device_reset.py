@@ -11,7 +11,7 @@ def test_reset_audio_reconnects_strictly_to_configured_devices():
     orch = Orchestrator(capture, MagicMock(), MagicMock(), [pipeline])
 
     with patch("trbc.pipeline.orchestrator.devices.refresh_devices") as refresh:
-        orch._reset_audio()
+        orch.reset_audio()
 
     # Coordinated reset: tear down, re-enumerate, then reopen the configured devices.
     capture.stop.assert_called_once()
@@ -30,6 +30,6 @@ def test_reset_audio_survives_input_still_offline():
 
     orch = Orchestrator(capture, MagicMock(), MagicMock(), [pipeline])
     with patch("trbc.pipeline.orchestrator.devices.refresh_devices"):
-        orch._reset_audio()  # must not raise even if the device is still gone
+        orch.reset_audio()  # must not raise even if the device is still gone
 
     output.close.assert_called_once()

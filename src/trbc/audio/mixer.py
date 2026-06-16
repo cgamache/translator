@@ -109,8 +109,8 @@ class OutputMixer:
                 except Exception:
                     pass
                 self._stream = None
-        with self._clips_lock:
-            self._clips.clear()
+            with self._clips_lock:
+                self._clips.clear()
 
 
 class MixerChannel:

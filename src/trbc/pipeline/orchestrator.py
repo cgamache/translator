@@ -85,9 +85,9 @@ class Orchestrator:
                     "Audio device issue (input_stalled=%s, output_down=%s) — re-enumerating "
                     "and reconnecting to configured devices", input_stalled, output_down,
                 )
-                self._reset_audio()
+                self.reset_audio()
 
-    def _reset_audio(self) -> None:
+    def reset_audio(self) -> None:
         # Coordinated, STRICT reconnect: close everything, refresh the device list so
         # returned devices get current indices, then reopen the configured devices by
         # name. If one is still offline we stay down and the next tick retries — we

@@ -83,7 +83,7 @@ async def main(transcripts: bool = False) -> None:
         fresh = load_config(Path("config.yaml"))
         apply_devices(capture, outputs,
                       fresh.audio.input_device, fresh.audio.output_device)
-        orchestrator._reset_audio()
+        orchestrator.reset_audio()
         logger.info("SIGHUP: reconnected audio to configured devices")
 
     loop.add_signal_handler(signal.SIGHUP, _on_sighup)
