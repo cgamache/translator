@@ -19,6 +19,7 @@ class TRBCApp(rumps.App):
         self._controller = Controller(app_dir=paths.app_data_dir())
         self._transcripts = None
         self._voices = None
+        settings.ensure_config(paths.config_path())
         self._build_menu()
         self._timer = rumps.Timer(self._tick, 1.0)
         self._timer.start()
@@ -87,8 +88,9 @@ class TRBCApp(rumps.App):
             rumps.alert("Set your Anthropic API key first (Set API Key…).")
             return
         cfg = settings.read_config(paths.config_path())
-        codes = [t["code"] for t in settings.enabled_translations(cfg)]
-        voice_ids = [t["tts_voice"] for t in settings.enabled_translations(cfg)]
+        enabled = settings.enabled_translations(cfg)
+        codes = [t["code"] for t in enabled]
+        voice_ids = [t["tts_voice"] for t in enabled]
         stt_model = cfg.get("stt", {}).get("model", "small.en")
         if not models.models_present(paths.models_dir(), stt_model, voice_ids):
             self._download_blocking(stt_model, voice_ids)

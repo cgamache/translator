@@ -19,7 +19,38 @@ def save_prefs(path: Path, prefs: dict) -> None:
 
 
 def read_config(path: Path) -> dict:
-    return yaml.safe_load(Path(path).read_text()) or {}
+    p = Path(path)
+    if not p.exists():
+        return {}
+    return yaml.safe_load(p.read_text()) or {}
+
+
+DEFAULT_CONFIG = {
+    "environment": "production",
+    "audio": {
+        "input_device": "BlackHole 16ch",
+        "output_device": "Chris's AirPods Pro",
+        "sample_rate": 16000,
+        "chunk_duration_ms": 3000,
+        "silence_duration_ms": 700,
+        "vad_aggressiveness": 2,
+        "output_channel_map": {"es": 0},
+    },
+    "stt": {"model": "small.en", "language": "en"},
+    "translation": {"model": "claude-haiku-4-5"},
+    "languages": [
+        {"code": "es", "name": "Spanish",
+         "tts_voice": "es_ES-sharvard-medium", "enabled": True},
+    ],
+}
+
+
+def ensure_config(path: Path) -> None:
+    """Seed a default config.yaml on first run; never overwrite an existing one."""
+    p = Path(path)
+    if not p.exists():
+        p.parent.mkdir(parents=True, exist_ok=True)
+        write_config(p, DEFAULT_CONFIG)
 
 
 def write_config(path: Path, cfg: dict) -> None:
