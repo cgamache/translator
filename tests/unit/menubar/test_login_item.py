@@ -31,3 +31,12 @@ def test_disable_removes_plist(tmp_path):
         login_item.disable()
         assert not plist.exists()
         assert login_item.is_enabled() is False
+
+
+def test_render_plist_escapes_xml_special_chars():
+    xml = login_item.render_plist(
+        label="com.trbc.translator",
+        program_args=["/Applications/TRBC & Tools/run"],
+        run_at_load=True)
+    assert "&amp;" in xml
+    assert "TRBC & Tools" not in xml

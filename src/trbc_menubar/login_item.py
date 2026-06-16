@@ -1,6 +1,7 @@
 import os
 import subprocess
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 LABEL = "com.trbc.translator"
 
@@ -10,7 +11,7 @@ def plist_path() -> Path:
 
 
 def render_plist(label: str, program_args: list[str], run_at_load: bool = True) -> str:
-    args_xml = "\n".join(f"        <string>{a}</string>" for a in program_args)
+    args_xml = "\n".join(f"        <string>{escape(a)}</string>" for a in program_args)
     run = "<true/>" if run_at_load else "<false/>"
     return f"""<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
@@ -18,7 +19,7 @@ def render_plist(label: str, program_args: list[str], run_at_load: bool = True) 
 <plist version="1.0">
 <dict>
     <key>Label</key>
-    <string>{label}</string>
+    <string>{escape(label)}</string>
     <key>ProgramArguments</key>
     <array>
 {args_xml}
