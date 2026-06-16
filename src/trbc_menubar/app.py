@@ -60,7 +60,8 @@ class TRBCApp(rumps.App):
         item = rumps.MenuItem("Translations")
         cfg = settings.read_config(paths.config_path())
         for t in settings.list_translations(cfg):
-            label = f"{t['name']} — ch {t['output_channel']} ({t['tts_voice']})"
+            ch = t["output_channel"] if t["output_channel"] is not None else "?"
+            label = f"{t['name']} — ch {ch} ({t['tts_voice']})"
             mi = rumps.MenuItem(label, callback=lambda s, c=t["code"]: self._toggle(c))
             mi.state = 1 if t["enabled"] else 0
             item.add(mi)
@@ -92,7 +93,8 @@ class TRBCApp(rumps.App):
         if not models.models_present(paths.models_dir(), stt_model, voice_ids):
             self._download_blocking(stt_model, voice_ids)
         self._controller.start(env_extra={"ANTHROPIC_API_KEY": keychain.get_key()})
-        self._transcripts = TranscriptWindow(paths.transcripts_dir(), codes)
+        if self._transcripts is None:
+            self._transcripts = TranscriptWindow(paths.transcripts_dir(), codes)
         self.title = RUNNING
 
     def _stop(self, _):
