@@ -143,3 +143,20 @@ def repair_voice(voice_id: str, models_dir: Path, progress_cb=None) -> None:
     """Remove the voice then download a fresh copy."""
     remove_voice(models_dir, voice_id)
     download_voice(voice_id, models_dir, progress_cb)
+
+
+def catalog_languages(catalog, exclude_codes=frozenset()) -> list[dict]:
+    """Distinct {code, name} languages in the catalog, minus exclude_codes,
+    sorted by name. First display name seen for a code wins."""
+    seen = {}
+    for v in catalog:
+        if v["code"] in exclude_codes or v["code"] in seen:
+            continue
+        seen[v["code"]] = v["language"]
+    return sorted(({"code": c, "name": n} for c, n in seen.items()),
+                  key=lambda d: d["name"])
+
+
+def catalog_voices_for_code(catalog, code) -> list[dict]:
+    """Catalog entries for a language code, in catalog order."""
+    return [v for v in catalog if v["code"] == code]
