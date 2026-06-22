@@ -33,3 +33,9 @@ def models_dir() -> Path:
 
 def transcripts_dir() -> Path:
     return _subdir("transcripts")
+
+
+def resource_path(name: str) -> Path:
+    """Path to a static asset shipped alongside the package (icons, etc.).
+    Resolves both when run from source and when copied into a py2app bundle."""
+    return Path(__file__).resolve().parent / "resources" / name
