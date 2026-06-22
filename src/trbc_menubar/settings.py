@@ -138,18 +138,36 @@ def migrate(cfg: dict) -> dict:
     return cfg
 
 
-def validate_translations(cfg, installed_voices: set[str], device_channels: int) -> None:
-    enabled = enabled_translations(cfg)
-    seen_codes, seen_channels = set(), set()
-    for t in enabled:
+def validate_translations(cfg, installed_voices: set[str],
+                          device_channels: dict[str, int]) -> None:
+    """Raise ValueError on the first problem among ENABLED translations.
+    device_channels maps an output device name to its channel count."""
+    seen_codes = set()
+    seen_dev_ch = set()
+    for t in enabled_translations(cfg):
         if t["code"] in seen_codes:
             raise ValueError(f"duplicate language code: {t['code']}")
         seen_codes.add(t["code"])
         if t["tts_voice"] not in installed_voices:
             raise ValueError(f"voice not installed for {t['code']}: {t['tts_voice']}")
         ch = t["output_channel"]
-        if ch is None or ch < 0 or ch >= device_channels:
-            raise ValueError(f"output channel out of range for {t['code']}: {ch}")
-        if ch in seen_channels:
-            raise ValueError(f"duplicate output channel: {ch}")
-        seen_channels.add(ch)
+        dev = t["output_device"]
+        if ch == "all":
+            continue
+        max_ch = device_channels.get(dev, 0)
+        if not isinstance(ch, int) or ch < 0 or ch >= max_ch:
+            raise ValueError(
+                f"output channel out of range for {t['code']}: {ch} on {dev!r}")
+        key = (dev, ch)
+        if key in seen_dev_ch:
+            raise ValueError(f"duplicate output channel {ch} on device {dev!r}")
+        seen_dev_ch.add(key)
+
+
+def reset_numeric_defaults(cfg: dict) -> dict:
+    """Restore numeric/processing settings to defaults; leave input device + languages."""
+    cfg = copy.deepcopy(cfg)
+    cfg.setdefault("audio", {}).update(copy.deepcopy(NUMERIC_DEFAULTS["audio"]))
+    cfg["stt"] = copy.deepcopy(NUMERIC_DEFAULTS["stt"])
+    cfg["translation"] = copy.deepcopy(NUMERIC_DEFAULTS["translation"])
+    return cfg
