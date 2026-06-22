@@ -128,3 +128,18 @@ def repair(models_dir: Path, model_size: str, voice_ids, progress_cb=None) -> No
     download_stt(model_size, models_dir, progress_cb)
     for vid in voice_ids:
         download_voice(vid, models_dir, progress_cb)
+
+
+def remove_voice(models_dir: Path, voice_id: str) -> None:
+    """Delete a voice's .onnx and .onnx.json if present (no error if missing)."""
+    mdir = Path(models_dir)
+    for suffix in (".onnx", ".onnx.json"):
+        f = mdir / f"{voice_id}{suffix}"
+        if f.exists():
+            f.unlink()
+
+
+def repair_voice(voice_id: str, models_dir: Path, progress_cb=None) -> None:
+    """Remove the voice then download a fresh copy."""
+    remove_voice(models_dir, voice_id)
+    download_voice(voice_id, models_dir, progress_cb)
