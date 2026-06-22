@@ -62,10 +62,10 @@ class TRBCApp(rumps.App):
 
     def _transcripts_menu(self):
         item = rumps.MenuItem("Transcripts")
-        cfg = settings.read_config(paths.config_path())
-        enabled = settings.enabled_translations(cfg)
         if self._transcripts is None:
-            self._transcripts = TranscriptWindows(paths.transcripts_dir(), enabled)
+            cfg = settings.read_config(paths.config_path())
+            self._transcripts = TranscriptWindows(
+                paths.transcripts_dir(), settings.enabled_translations(cfg))
         for key in self._transcripts.keys():
             mi = rumps.MenuItem(self._transcripts.title(key),
                                 callback=lambda s, k=key: self._toggle_transcript(k))
@@ -90,7 +90,7 @@ class TRBCApp(rumps.App):
         voice_ids = [t["tts_voice"] for t in enabled]
         stt_model = cfg.get("stt", {}).get("model", "small.en")
         if models.models_present(paths.models_dir(), stt_model, voice_ids):
-            self._launch(codes)
+            self._launch()
             return
         # Download off the main thread so the UI stays responsive; _tick launches
         # the pipeline once the download finishes.
@@ -144,9 +144,12 @@ class TRBCApp(rumps.App):
             logger.exception("Model download failed")
             self._phase = "failed"
 
-    def _launch(self, codes):
+    def _launch(self):
         self._controller.start(env_extra={"ANTHROPIC_API_KEY": keychain.get_key()})
         # Rebuild the transcript windows for the set we're actually starting with.
+        # Close any windows the old manager had open so they aren't orphaned on screen.
+        if self._transcripts is not None:
+            self._transcripts.close_all()
         cfg = settings.read_config(paths.config_path())
         self._transcripts = TranscriptWindows(
             paths.transcripts_dir(), settings.enabled_translations(cfg))
@@ -168,7 +171,7 @@ class TRBCApp(rumps.App):
             self._phase = None
             codes, self._pending_codes = self._pending_codes, None
             if codes is not None:
-                self._launch(codes)
+                self._launch()
             else:
                 self.title = IDLE
         elif self._phase == "failed":

@@ -111,6 +111,10 @@ class TranscriptWindows:
             for w in self._windows.values():
                 w.show()
 
+    def close_all(self):
+        for w in self._windows.values():
+            w.hide()
+
     def poll(self):
         for w in self._windows.values():
             w.poll()
