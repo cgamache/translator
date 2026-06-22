@@ -9,16 +9,15 @@ def test_load_config_returns_app_config(tmp_path):
 environment: dev
 audio:
   input_device: "Test Mic"
-  output_device: "Test Speaker"
   sample_rate: 16000
   chunk_duration_ms: 3000
-  output_channel_map:
-    es: 0
 languages:
   - code: es
     name: Spanish
     tts_voice: nova
     enabled: true
+    output_device: "Test Speaker"
+    output_channel: 0
 stt:
   model: medium
   language: en
@@ -31,11 +30,12 @@ translation:
     assert isinstance(config.audio, AudioConfig)
     assert config.audio.input_device == "Test Mic"
     assert config.audio.sample_rate == 16000
-    assert config.audio.output_channel_map == {"es": 0}
     assert len(config.languages) == 1
     assert isinstance(config.languages[0], LanguageConfig)
     assert config.languages[0].code == "es"
     assert config.languages[0].tts_voice == "nova"
+    assert config.languages[0].output_device == "Test Speaker"
+    assert config.languages[0].output_channel == 0
     assert isinstance(config.stt, STTConfig)
     assert config.stt.model == "medium"
     assert isinstance(config.translation, TranslationConfig)
@@ -48,12 +48,8 @@ def test_disabled_language_flag_is_preserved(tmp_path):
 environment: dev
 audio:
   input_device: "Mic"
-  output_device: "Speaker"
   sample_rate: 16000
   chunk_duration_ms: 3000
-  output_channel_map:
-    es: 0
-    fr: 1
 languages:
   - code: es
     name: Spanish

@@ -10,10 +10,8 @@ from trbc.config import AudioConfig
 def audio_config():
     return AudioConfig(
         input_device="Test Mic",
-        output_device="Test Speaker",
         sample_rate=16000,
         chunk_duration_ms=3000,
-        output_channel_map={"es": 0},
     )
 
 

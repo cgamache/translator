@@ -61,7 +61,7 @@ async def test_full_pipeline_delivers_pcm_to_audio_output():
     await capture_queue.put(None)
 
     audio_cfg = AudioConfig(
-        input_device="fake", output_device="fake", sample_rate=_SAMPLE_RATE
+        input_device="fake", sample_rate=_SAMPLE_RATE
     )
     capture = AudioCapture(audio_cfg, capture_queue)
 

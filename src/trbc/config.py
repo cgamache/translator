@@ -1,4 +1,4 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 import yaml
 from dotenv import load_dotenv
@@ -10,17 +10,17 @@ class LanguageConfig:
     name: str
     tts_voice: str
     enabled: bool = True
+    output_device: str | int = ""
+    output_channel: int | str = 0  # int channel index, or "all" for every channel
 
 
 @dataclass
 class AudioConfig:
     input_device: str | int
-    output_device: str | int
     sample_rate: int = 16000
     chunk_duration_ms: int = 3000
     silence_duration_ms: int = 700  # silence before flushing a chunk; longer = fuller sentences
     vad_aggressiveness: int = 2  # webrtcvad 0-3; higher = more frames judged non-speech
-    output_channel_map: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass
@@ -51,12 +51,10 @@ def load_config(path: Path = Path("config.yaml")) -> AppConfig:
     audio_data = data["audio"]
     audio = AudioConfig(
         input_device=audio_data["input_device"],
-        output_device=audio_data["output_device"],
         sample_rate=audio_data.get("sample_rate", 16000),
         chunk_duration_ms=audio_data.get("chunk_duration_ms", 3000),
         silence_duration_ms=audio_data.get("silence_duration_ms", 700),
         vad_aggressiveness=audio_data.get("vad_aggressiveness", 2),
-        output_channel_map={str(k): v for k, v in (audio_data.get("output_channel_map") or {}).items()},
     )
 
     languages = [
@@ -65,6 +63,8 @@ def load_config(path: Path = Path("config.yaml")) -> AppConfig:
             name=lang["name"],
             tts_voice=lang["tts_voice"],
             enabled=lang.get("enabled", True),
+            output_device=lang.get("output_device", ""),
+            output_channel=lang.get("output_channel", 0),
         )
         for lang in (data.get("languages") or [])
     ]
