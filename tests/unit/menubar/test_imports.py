@@ -3,10 +3,6 @@ def test_transcript_window_imports():
     assert TranscriptWindow is not None and TranscriptWindows is not None
 
 
-def test_voice_window_imports():
-    from trbc_menubar.voice_window import VoiceWindow
-    assert VoiceWindow is not None
-
 
 def test_app_imports():
     from trbc_menubar.app import TRBCApp

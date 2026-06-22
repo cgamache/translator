@@ -2,12 +2,10 @@ import logging
 import threading
 import rumps
 
-from trbc_menubar import (
-    paths, keychain, settings, models, login_item,
-)
+from trbc_menubar import paths, keychain, settings, models
 from trbc_menubar.controller import Controller
-from trbc_menubar.transcript_window import TranscriptWindow
-from trbc_menubar.voice_window import VoiceWindow
+from trbc_menubar.transcript_window import TranscriptWindows
+from trbc_menubar.settings_window import SettingsWindow
 
 logger = logging.getLogger(__name__)
 
@@ -36,8 +34,8 @@ class TRBCApp(rumps.App):
                          template=True, quit_button=None)
         _set_dock_icon()
         self._controller = Controller(app_dir=paths.app_data_dir())
-        self._transcripts = None
-        self._voices = None
+        self._transcripts = None          # TranscriptWindows, built lazily / at launch
+        self._settings_window = None
         self._phase = None            # None | "downloading" | "ready" | "failed"
         self._pending_codes = None    # transcript codes to launch with after a download
         settings.ensure_config(paths.config_path())
@@ -55,51 +53,27 @@ class TRBCApp(rumps.App):
             rumps.MenuItem("Start", callback=self._start),
             rumps.MenuItem("Stop", callback=self._stop),
             None,
-            self._device_menu("Input device", self._set_input),
-            self._device_menu("Output device", self._set_output),
-            self._translations_menu(),
-            None,
-            rumps.MenuItem("Show Transcripts", callback=self._show_transcripts),
-            self._settings_menu(),
+            self._transcripts_menu(),
+            rumps.MenuItem("Settings…", callback=self._open_settings),
             rumps.MenuItem("Set API Key…", callback=self._set_key),
-            rumps.MenuItem("Re-download models", callback=self._redownload),
             None,
             rumps.MenuItem("Quit", callback=self._quit),
         ]
 
-    def _device_menu(self, title, setter):
-        import sounddevice as sd
-        item = rumps.MenuItem(title)
-        kind = "input" if "Input" in title else "output"
-        for d in sd.query_devices():
-            ch = d["max_input_channels"] if kind == "input" else d["max_output_channels"]
-            if ch > 0:
-                item.add(rumps.MenuItem(
-                    d["name"], callback=lambda s, n=d["name"]: setter(n)))
-        return item
-
-    def _translations_menu(self):
-        item = rumps.MenuItem("Translations")
+    def _transcripts_menu(self):
+        item = rumps.MenuItem("Transcripts")
         cfg = settings.read_config(paths.config_path())
-        for t in settings.list_translations(cfg):
-            ch = t["output_channel"] if t["output_channel"] is not None else "?"
-            label = f"{t['name']} — ch {ch} ({t['tts_voice']})"
-            mi = rumps.MenuItem(label, callback=lambda s, c=t["code"]: self._toggle(c))
-            mi.state = 1 if t["enabled"] else 0
+        enabled = settings.enabled_translations(cfg)
+        if self._transcripts is None:
+            self._transcripts = TranscriptWindows(paths.transcripts_dir(), enabled)
+        for key in self._transcripts.keys():
+            mi = rumps.MenuItem(self._transcripts.title(key),
+                                callback=lambda s, k=key: self._toggle_transcript(k))
+            mi.state = 1 if self._transcripts.is_visible(key) else 0
             item.add(mi)
         item.add(None)
-        item.add(rumps.MenuItem("Manage voices…", callback=self._manage_voices))
-        return item
-
-    def _settings_menu(self):
-        item = rumps.MenuItem("Settings")
-        prefs = settings.load_prefs(paths.prefs_path())
-        lal = rumps.MenuItem("Launch at login", callback=self._toggle_login)
-        lal.state = 1 if prefs["launch_at_login"] else 0
-        sol = rumps.MenuItem("Start on launch", callback=self._toggle_start_mode)
-        sol.state = 1 if prefs["start_on_launch"] else 0
-        item.add(lal)
-        item.add(sol)
+        item.add(rumps.MenuItem(self._transcripts.show_all_label(),
+                                callback=self._toggle_all_transcripts))
         return item
 
     # --- actions -------------------------------------------------------------------
@@ -124,7 +98,7 @@ class TRBCApp(rumps.App):
         self._phase = "downloading"
         self.title = DOWNLOADING
         threading.Thread(target=self._download_worker,
-                         args=(stt_model, list(voice_ids), False), daemon=True).start()
+                         args=(stt_model, list(voice_ids)), daemon=True).start()
 
     def _stop(self, _):
         # Cancel any in-flight download so its completion in _tick does not
@@ -136,33 +110,18 @@ class TRBCApp(rumps.App):
         self._controller.stop()
         self.title = IDLE
 
-    def _set_input(self, name):
-        settings.set_input_device(paths.config_path(), name)
-        self._controller.reload()
+    def _toggle_transcript(self, key):
+        self._transcripts.toggle(key)
+        self._build_menu()  # refresh checkmarks + Show/Hide All label
 
-    def _set_output(self, name):
-        settings.set_output_device(paths.config_path(), name)
-        self._controller.reload()
+    def _toggle_all_transcripts(self, _):
+        self._transcripts.show_all_or_hide_all()
+        self._build_menu()
 
-    def _toggle(self, code):
-        cfg = settings.read_config(paths.config_path())
-        current = {t["code"]: t["enabled"] for t in settings.list_translations(cfg)}
-        cfg = settings.set_translation(cfg, code, enabled=not current[code])
-        settings.write_config(paths.config_path(), cfg)
-        self._build_menu()  # refresh checkmarks; applies on next Start
-        rumps.alert("Translation change applies on the next Start.")
-
-    def _show_transcripts(self, _):
-        cfg = settings.read_config(paths.config_path())
-        codes = [t["code"] for t in settings.enabled_translations(cfg)]
-        if self._transcripts is None:
-            self._transcripts = TranscriptWindow(paths.transcripts_dir(), codes)
-        self._transcripts.show()
-
-    def _manage_voices(self, _):
-        if self._voices is None:
-            self._voices = VoiceWindow(paths.models_dir())
-        self._voices.show()
+    def _open_settings(self, _):
+        if self._settings_window is None:
+            self._settings_window = SettingsWindow()
+        self._settings_window.show()
 
     def _set_key(self, _):
         resp = rumps.Window("Enter your Anthropic API key:", "API Key",
@@ -171,18 +130,15 @@ class TRBCApp(rumps.App):
             keychain.set_key(resp.text.strip())
             rumps.alert("API key saved to Keychain.")
 
-    def _download_worker(self, stt_model, voice_ids, repair):
+    def _download_worker(self, stt_model, voice_ids):
         # Runs on a background thread. Must NOT touch AppKit/rumps state directly;
         # it only sets self._phase, which the main-thread _tick reads.
         try:
-            if repair:
-                models.repair(paths.models_dir(), stt_model, voice_ids)
-            else:
-                if not models.stt_present(paths.models_dir(), stt_model):
-                    models.download_stt(stt_model, paths.models_dir())
-                for vid in voice_ids:
-                    if not models.voice_present(paths.models_dir(), vid):
-                        models.download_voice(vid, paths.models_dir())
+            if not models.stt_present(paths.models_dir(), stt_model):
+                models.download_stt(stt_model, paths.models_dir())
+            for vid in voice_ids:
+                if not models.voice_present(paths.models_dir(), vid):
+                    models.download_voice(vid, paths.models_dir())
             self._phase = "ready"
         except Exception:
             logger.exception("Model download failed")
@@ -190,38 +146,12 @@ class TRBCApp(rumps.App):
 
     def _launch(self, codes):
         self._controller.start(env_extra={"ANTHROPIC_API_KEY": keychain.get_key()})
-        if self._transcripts is None:
-            self._transcripts = TranscriptWindow(paths.transcripts_dir(), codes)
-        self.title = RUNNING
-
-    def _redownload(self, _):
-        if self._phase == "downloading":
-            return
+        # Rebuild the transcript windows for the set we're actually starting with.
         cfg = settings.read_config(paths.config_path())
-        voice_ids = [t["tts_voice"] for t in settings.list_translations(cfg)]
-        stt_model = cfg.get("stt", {}).get("model", "small.en")
-        self._pending_codes = None       # repair only; do not auto-start
-        self._phase = "downloading"
-        self.title = DOWNLOADING
-        threading.Thread(target=self._download_worker,
-                         args=(stt_model, list(voice_ids), True), daemon=True).start()
-
-    def _toggle_login(self, sender):
-        prefs = settings.load_prefs(paths.prefs_path())
-        new = not prefs["launch_at_login"]
-        if new:
-            login_item.enable(["/usr/bin/open", "-a", "TRBC Translator"])
-        else:
-            login_item.disable()
-        prefs["launch_at_login"] = new
-        settings.save_prefs(paths.prefs_path(), prefs)
-        sender.state = 1 if new else 0
-
-    def _toggle_start_mode(self, sender):
-        prefs = settings.load_prefs(paths.prefs_path())
-        prefs["start_on_launch"] = not prefs["start_on_launch"]
-        settings.save_prefs(paths.prefs_path(), prefs)
-        sender.state = 1 if prefs["start_on_launch"] else 0
+        self._transcripts = TranscriptWindows(
+            paths.transcripts_dir(), settings.enabled_translations(cfg))
+        self._build_menu()
+        self.title = RUNNING
 
     def _quit(self, _):
         self._controller.stop()
@@ -232,8 +162,8 @@ class TRBCApp(rumps.App):
     def _tick(self, _):
         if self._transcripts is not None:
             self._transcripts.poll()
-        if self._voices is not None:
-            self._voices.poll()
+        if self._settings_window is not None:
+            self._settings_window.poll()
         if self._phase == "ready":
             self._phase = None
             codes, self._pending_codes = self._pending_codes, None
