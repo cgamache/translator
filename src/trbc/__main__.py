@@ -56,7 +56,7 @@ async def main(transcripts: bool = False) -> None:
 
     pipelines = []
     outputs = []
-    output_devices = []  # aligned with outputs, for apply_devices on SIGHUP
+    output_devices = []  # aligned with outputs; the devices to reconnect on SIGHUP
     for lang in enabled_languages:
         translator = Translator(target_language=lang.name, model=config.translation.model)
         tts = TTSEngine(voice=lang.tts_voice)
@@ -74,12 +74,12 @@ async def main(transcripts: bool = False) -> None:
     loop.add_signal_handler(signal.SIGTERM, stop.set_result, None)
 
     def _on_sighup() -> None:
-        # Re-read device names from config and reconnect WITHOUT a model reload.
-        # Translation-set changes (which languages) apply on next Start.
-        fresh = load_config(Path("config.yaml"))
-        fresh_enabled = [l for l in fresh.languages if l.enabled]
-        fresh_devices = [l.output_device for l in fresh_enabled]
-        apply_devices(capture, outputs, fresh.audio.input_device, fresh_devices)
+        # Transient reconnect only: re-point capture + every output at the SAME
+        # devices this run started with, then reset audio (no model reload). All
+        # configuration changes — devices, channels, and the translation set —
+        # apply on the next Start, so the Start-time device list is authoritative
+        # here and stays aligned with `outputs`.
+        apply_devices(capture, outputs, config.audio.input_device, output_devices)
         orchestrator.reset_audio()
         logger.info("SIGHUP: reconnected audio to configured devices")
 
