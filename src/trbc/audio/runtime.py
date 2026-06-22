@@ -1,18 +1,20 @@
 """Pure helpers shared by __main__ wiring and the SIGHUP reconfigure path."""
 
 
-def resolve_channels(enabled_languages, channel_map: dict) -> list[tuple[str, int]]:
-    """Assign each enabled language an output channel: its mapped channel, or its index
-    as a fallback when unmapped."""
-    out = []
-    for i, lang in enumerate(enabled_languages):
-        out.append((lang.code, channel_map.get(lang.code, i)))
-    return out
+def resolve_outputs(enabled_languages):
+    """Group enabled languages by output device. Returns an ordered dict of
+    device name -> list of (code, channel) preserving language order."""
+    groups: dict[str, list] = {}
+    for lang in enabled_languages:
+        groups.setdefault(lang.output_device, []).append(
+            (lang.code, lang.output_channel))
+    return groups
 
 
-def apply_devices(capture, outputs, input_device, output_device) -> None:
-    """Point the capture and every output (AudioOutput or OutputMixer) at the freshly
-    configured device names. Caller triggers the coordinated reconnect afterwards."""
+def apply_devices(capture, outputs, input_device, output_devices) -> None:
+    """Re-point the capture input and each output to its configured device. Used by
+    the transient-reconnect SIGHUP path. output_devices is a per-output list aligned
+    with outputs."""
     capture._config.input_device = input_device
-    for out in outputs:
-        out._device = output_device
+    for out, dev in zip(outputs, output_devices):
+        out._device = dev
