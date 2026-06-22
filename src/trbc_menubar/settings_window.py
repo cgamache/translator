@@ -2,7 +2,7 @@ import threading
 import sounddevice as sd
 from pathlib import Path
 from AppKit import (
-    NSApp, NSWindow, NSTabView, NSTabViewItem, NSView, NSTextField, NSButton,
+    NSAlert, NSApp, NSWindow, NSTabView, NSTabViewItem, NSView, NSTextField, NSButton,
     NSPopUpButton, NSTableView, NSTableColumn, NSScrollView, NSBackingStoreBuffered,
     NSWindowStyleMaskTitled, NSWindowStyleMaskClosable, NSWindowStyleMaskResizable,
     NSMakeRect, NSSwitchButton,
@@ -206,6 +206,7 @@ class SettingsWindow:
 
     # --- voices rendering ------------------------------------------------------
     def _render_voices(self):
+        self._installed_cache = models.installed_voices(paths.models_dir())
         if getattr(self, "_v_table", None) is not None:
             self._v_table.reloadData()
 
@@ -230,7 +231,9 @@ class SettingsWindow:
             v = self._catalog[row]
             if ident == "voice":
                 return v["id"]
-            installed = models.installed_voices(paths.models_dir())
+            installed = getattr(self, "_installed_cache", None)
+            if installed is None:
+                installed = models.installed_voices(paths.models_dir())
             with self._lock:
                 st = self._voice_status.get(v["id"])
             if st:
@@ -241,7 +244,8 @@ class SettingsWindow:
 
     # --- add / remove translation ----------------------------------------------
     def addTranslation_(self, _sender):
-        used = {t["code"] for t in settings.list_translations(self._cfg)}
+        used = {t["code"] for t in
+                settings.list_translations(settings.read_config(paths.config_path()))}
         langs = models.catalog_languages(self._catalog, exclude_codes=used)
         if not langs:
             self._alert("No more languages available (catalog empty or all added).")
@@ -255,12 +259,13 @@ class SettingsWindow:
         if vi is None:
             return
         voice = voices[vi]
-        devs = output_devices()
+        dev_channels = device_channel_counts()
+        devs = sorted(dev_channels)
         di = self._choose("Output device", devs)
         if di is None:
             return
         device = devs[di]
-        max_ch = device_channel_counts().get(device, 1)
+        max_ch = dev_channels.get(device, 1)
         channel_opts = ["Mono (all)"] + [str(i) for i in range(max_ch)]
         ci = self._choose("Channel", channel_opts)
         if ci is None:
@@ -274,7 +279,7 @@ class SettingsWindow:
         # device / out-of-range before persisting.
         installed = models.installed_voices(paths.models_dir()) | {voice["id"]}
         try:
-            settings.validate_translations(cfg, installed, device_channel_counts())
+            settings.validate_translations(cfg, installed, dev_channels)
         except ValueError as e:
             self._alert(str(e))
             return
@@ -294,14 +299,12 @@ class SettingsWindow:
 
     # --- AppKit helpers -------------------------------------------------------
     def _alert(self, message):
-        from AppKit import NSAlert
         a = NSAlert.alloc().init()
         a.setMessageText_(message)
         a.runModal()
 
     def _choose(self, prompt, options):
         """Modal single-choice popup. Returns the selected index, or None if cancelled."""
-        from AppKit import NSAlert, NSPopUpButton
         if not options:
             self._alert(f"No options for {prompt}.")
             return None
@@ -324,6 +327,10 @@ class SettingsWindow:
         return None
 
     def _start_voice_download(self, voice_id, repair=False):
+        with self._lock:
+            if self._voice_status.get(voice_id, "").startswith("downloading"):
+                return
+            self._voice_status[voice_id] = "downloading 0%"
         def run():
             def cb(done, total):
                 pct = int(100 * done / total) if total else 0
