@@ -122,6 +122,22 @@ def remove_translation(cfg, code) -> dict:
     return cfg
 
 
+def migrate(cfg: dict) -> dict:
+    """Upgrade an old-shape config (global audio.output_device + output_channel_map)
+    to per-translation output_device + output_channel. Idempotent."""
+    audio = cfg.get("audio", {})
+    if "output_device" not in audio and "output_channel_map" not in audio:
+        return cfg  # already new shape
+    cfg = copy.deepcopy(cfg)
+    audio = cfg.setdefault("audio", {})
+    old_device = audio.pop("output_device", "")
+    chmap = audio.pop("output_channel_map", {}) or {}
+    for i, lang in enumerate(cfg.get("languages", [])):
+        lang.setdefault("output_device", old_device)
+        lang.setdefault("output_channel", chmap.get(lang["code"], i))
+    return cfg
+
+
 def validate_translations(cfg, installed_voices: set[str], device_channels: int) -> None:
     enabled = enabled_translations(cfg)
     seen_codes, seen_channels = set(), set()
