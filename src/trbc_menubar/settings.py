@@ -25,32 +25,52 @@ def read_config(path: Path) -> dict:
     return yaml.safe_load(p.read_text()) or {}
 
 
-DEFAULT_CONFIG = {
-    "environment": "production",
+NUMERIC_DEFAULTS = {
     "audio": {
-        "input_device": "BlackHole 16ch",
-        "output_device": "Chris's AirPods Pro",
         "sample_rate": 16000,
         "chunk_duration_ms": 3000,
         "silence_duration_ms": 700,
         "vad_aggressiveness": 2,
-        "output_channel_map": {"es": 0},
     },
     "stt": {"model": "small.en", "language": "en"},
     "translation": {"model": "claude-haiku-4-5"},
-    "languages": [
-        {"code": "es", "name": "Spanish",
-         "tts_voice": "es_ES-sharvard-medium", "enabled": True},
-    ],
 }
 
 
+def system_default_input() -> str | None:
+    """Name of the macOS system default input device, or None if unavailable."""
+    try:
+        import sounddevice as sd
+        idx = sd.default.device[0]
+        if idx is None or idx < 0:
+            return None
+        return sd.query_devices(idx)["name"]
+    except Exception:
+        return None
+
+
+def default_config() -> dict:
+    return {
+        "environment": "production",
+        "audio": {
+            "input_device": system_default_input() or "",
+            **copy.deepcopy(NUMERIC_DEFAULTS["audio"]),
+        },
+        "stt": copy.deepcopy(NUMERIC_DEFAULTS["stt"]),
+        "translation": copy.deepcopy(NUMERIC_DEFAULTS["translation"]),
+        "languages": [],
+    }
+
+
 def ensure_config(path: Path) -> None:
-    """Seed a default config.yaml on first run; never overwrite an existing one."""
+    """Seed a default config.yaml on first run; migrate an existing one in place."""
     p = Path(path)
     if not p.exists():
         p.parent.mkdir(parents=True, exist_ok=True)
-        write_config(p, DEFAULT_CONFIG)
+        write_config(p, default_config())
+        return
+    migrated = migrate(read_config(p))
+    write_config(p, migrated)
 
 
 def write_config(path: Path, cfg: dict) -> None:
