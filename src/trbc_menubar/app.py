@@ -11,12 +11,30 @@ from trbc_menubar.voice_window import VoiceWindow
 
 logger = logging.getLogger(__name__)
 
-IDLE, RUNNING, ERROR, DOWNLOADING = "⏹ TRBC", "▶ TRBC", "⚠ TRBC", "⏳ TRBC"
+IDLE, RUNNING, ERROR, DOWNLOADING = "Idle", "Running", "Downloading…", "Error"
+
+
+def _set_dock_icon():
+    """Set the runtime Dock icon when running unbundled (the .icns only applies
+    inside a py2app bundle). No-op if AppKit isn't available."""
+    try:
+        from AppKit import NSApplication, NSImage
+        path = str(paths.resource_path("app.png"))
+        image = NSImage.alloc().initWithContentsOfFile_(path)
+        if image is not None:
+            NSApplication.sharedApplication().setApplicationIconImage_(image)
+    except Exception:
+        logger.exception("Could not set Dock icon")
 
 
 class TRBCApp(rumps.App):
     def __init__(self):
-        super().__init__(IDLE, quit_button=None)
+        # title (not name) carries the visible state word — with an icon present,
+        # rumps no longer falls back to showing the name, so title must be set.
+        super().__init__("TRBC Translator", title=IDLE,
+                         icon=str(paths.resource_path("tray.png")),
+                         template=True, quit_button=None)
+        _set_dock_icon()
         self._controller = Controller(app_dir=paths.app_data_dir())
         self._transcripts = None
         self._voices = None
@@ -109,6 +127,12 @@ class TRBCApp(rumps.App):
                          args=(stt_model, list(voice_ids), False), daemon=True).start()
 
     def _stop(self, _):
+        # Cancel any in-flight download so its completion in _tick does not
+        # auto-launch the pipeline after the user has asked to stop. The worker
+        # thread may still set _phase="ready" later, but with _pending_codes
+        # cleared, _tick simply returns to IDLE without launching.
+        self._phase = None
+        self._pending_codes = None
         self._controller.stop()
         self.title = IDLE
 
