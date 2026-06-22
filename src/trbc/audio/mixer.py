@@ -39,7 +39,10 @@ class OutputMixer:
                 chunk = clip["samples"][clip["pos"]:clip["pos"] + frames]
                 n = len(chunk)
                 if n:
-                    outdata[:n, clip["channel"]] += chunk
+                    if clip["channel"] == "all":
+                        outdata[:n, :] += chunk[:, None]
+                    else:
+                        outdata[:n, clip["channel"]] += chunk
                 clip["pos"] += n
             self._clips = [c for c in self._clips if c["pos"] < len(c["samples"])]
 
@@ -90,7 +93,9 @@ class OutputMixer:
                 logger.warning("Output device %r unavailable; audio dropped", self._device)
                 return
         samples = self._prepare(pcm_bytes)
-        ch = channel if channel < self._stream_channels else 0
+        ch = channel
+        if ch != "all" and ch >= self._stream_channels:
+            ch = 0
         with self._clips_lock:
             self._clips.append({"channel": ch, "samples": samples, "pos": 0})
 
