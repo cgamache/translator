@@ -208,3 +208,170 @@ class SettingsWindow:
     def _render_voices(self):
         if getattr(self, "_v_table", None) is not None:
             self._v_table.reloadData()
+
+    # --- NSTableViewDataSource -------------------------------------------------
+    def numberOfRowsInTableView_(self, table):
+        if table is self._tx_table:
+            return len(settings.list_translations(self._cfg))
+        if table is self._v_table:
+            return len(self._catalog)
+        return 0
+
+    def tableView_objectValueForTableColumn_row_(self, table, col, row):
+        ident = col.identifier()
+        if table is self._tx_table:
+            t = settings.list_translations(self._cfg)[row]
+            if ident == "on":
+                return "☑" if t["enabled"] else "☐"
+            if ident == "output_channel":
+                return "all" if t["output_channel"] == "all" else str(t["output_channel"])
+            return str(t.get(ident, ""))
+        if table is self._v_table:
+            v = self._catalog[row]
+            if ident == "voice":
+                return v["id"]
+            installed = models.installed_voices(paths.models_dir())
+            with self._lock:
+                st = self._voice_status.get(v["id"])
+            if st:
+                return st
+            return "installed" if v["id"] in installed else \
+                f"{v['size_bytes'] // 1_000_000} MB"
+        return ""
+
+    # --- add / remove translation ----------------------------------------------
+    def addTranslation_(self, _sender):
+        used = {t["code"] for t in settings.list_translations(self._cfg)}
+        langs = models.catalog_languages(self._catalog, exclude_codes=used)
+        if not langs:
+            self._alert("No more languages available (catalog empty or all added).")
+            return
+        lang = self._choose("Language", [l["name"] for l in langs])
+        if lang is None:
+            return
+        chosen_lang = langs[lang]
+        voices = models.catalog_voices_for_code(self._catalog, chosen_lang["code"])
+        vi = self._choose("Voice", [f"{v['id']}" for v in voices])
+        if vi is None:
+            return
+        voice = voices[vi]
+        devs = output_devices()
+        di = self._choose("Output device", devs)
+        if di is None:
+            return
+        device = devs[di]
+        max_ch = device_channel_counts().get(device, 1)
+        channel_opts = ["Mono (all)"] + [str(i) for i in range(max_ch)]
+        ci = self._choose("Channel", channel_opts)
+        if ci is None:
+            return
+        channel = "all" if ci == 0 else int(channel_opts[ci])
+        cfg = settings.add_translation(
+            settings.read_config(paths.config_path()),
+            chosen_lang["code"], chosen_lang["name"], voice["id"], device, channel)
+        # Reuse the tested validator (treat the just-chosen voice as available, since
+        # its download may be queued below). Catches duplicate channel on the same
+        # device / out-of-range before persisting.
+        installed = models.installed_voices(paths.models_dir()) | {voice["id"]}
+        try:
+            settings.validate_translations(cfg, installed, device_channel_counts())
+        except ValueError as e:
+            self._alert(str(e))
+            return
+        settings.write_config(paths.config_path(), cfg)
+        if not models.voice_present(paths.models_dir(), voice["id"]):
+            self._start_voice_download(voice["id"])
+        self._reload()
+
+    def removeTranslation_(self, _sender):
+        row = self._tx_table.selectedRow()
+        rows = settings.list_translations(self._cfg)
+        if 0 <= row < len(rows):
+            cfg = settings.remove_translation(
+                settings.read_config(paths.config_path()), rows[row]["code"])
+            settings.write_config(paths.config_path(), cfg)
+            self._reload()
+
+    # --- AppKit helpers -------------------------------------------------------
+    def _alert(self, message):
+        from AppKit import NSAlert
+        a = NSAlert.alloc().init()
+        a.setMessageText_(message)
+        a.runModal()
+
+    def _choose(self, prompt, options):
+        """Modal single-choice popup. Returns the selected index, or None if cancelled."""
+        from AppKit import NSAlert, NSPopUpButton
+        if not options:
+            self._alert(f"No options for {prompt}.")
+            return None
+        a = NSAlert.alloc().init()
+        a.setMessageText_(prompt)
+        a.addButtonWithTitle_("OK")
+        a.addButtonWithTitle_("Cancel")
+        popup = NSPopUpButton.alloc().initWithFrame_(NSMakeRect(0, 0, 280, 26))
+        popup.addItemsWithTitles_(list(options))
+        a.setAccessoryView_(popup)
+        if a.runModal() == 1000:  # NSAlertFirstButtonReturn
+            return popup.indexOfSelectedItem()
+        return None
+
+    # --- voice actions --------------------------------------------------------
+    def _selected_voice_id(self):
+        row = self._v_table.selectedRow()
+        if 0 <= row < len(self._catalog):
+            return self._catalog[row]["id"]
+        return None
+
+    def _start_voice_download(self, voice_id, repair=False):
+        def run():
+            def cb(done, total):
+                pct = int(100 * done / total) if total else 0
+                with self._lock:
+                    self._voice_status[voice_id] = f"downloading {pct}%"
+            try:
+                if repair:
+                    models.repair_voice(voice_id, paths.models_dir(), progress_cb=cb)
+                else:
+                    models.download_voice(voice_id, paths.models_dir(), progress_cb=cb)
+                with self._lock:
+                    self._voice_status[voice_id] = "installed"
+            except Exception as e:  # noqa: BLE001
+                with self._lock:
+                    self._voice_status[voice_id] = f"error: {e}"
+        threading.Thread(target=run, daemon=True).start()
+
+    def installVoice_(self, _sender):
+        vid = self._selected_voice_id()
+        if vid:
+            self._start_voice_download(vid)
+
+    def repairVoice_(self, _sender):
+        vid = self._selected_voice_id()
+        if vid:
+            self._start_voice_download(vid, repair=True)
+
+    def removeVoice_(self, _sender):
+        vid = self._selected_voice_id()
+        if vid:
+            models.remove_voice(paths.models_dir(), vid)
+            with self._lock:
+                self._voice_status.pop(vid, None)
+            self._render_voices()
+
+    # --- login / start toggles ------------------------------------------------
+    def toggleLogin_(self, _sender):
+        from trbc_menubar import login_item
+        prefs = settings.load_prefs(paths.prefs_path())
+        new = self._login_box.state() == 1
+        if new:
+            login_item.enable(["/usr/bin/open", "-a", "TRBC Translator"])
+        else:
+            login_item.disable()
+        prefs["launch_at_login"] = new
+        settings.save_prefs(paths.prefs_path(), prefs)
+
+    def toggleStartMode_(self, _sender):
+        prefs = settings.load_prefs(paths.prefs_path())
+        prefs["start_on_launch"] = self._start_box.state() == 1
+        settings.save_prefs(paths.prefs_path(), prefs)
