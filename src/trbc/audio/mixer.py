@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import threading
 import time
@@ -46,7 +47,22 @@ class OutputMixer:
                     else:
                         outdata[:n, clip["channel"]] += chunk
                 clip["pos"] += n
-            self._clips = [c for c in self._clips if c["pos"] < len(c["samples"])]
+            remaining = []
+            for c in self._clips:
+                if c["pos"] < len(c["samples"]):
+                    remaining.append(c)
+                else:
+                    self._signal_done(c)  # wake the language waiting on this clip
+            self._clips = remaining
+
+    @staticmethod
+    def _signal_done(clip) -> None:
+        """Wake the caller awaiting this clip's completion. Runs on the PortAudio
+        callback thread, so hop to the clip's event loop. Clips created outside play()
+        (e.g. in tests) carry no loop/event and are simply skipped."""
+        loop, done = clip.get("loop"), clip.get("done")
+        if loop is not None and done is not None:
+            loop.call_soon_threadsafe(done.set)
 
     def _open(self) -> None:
         with devices.audio_lock:
@@ -84,7 +100,7 @@ class OutputMixer:
             samples[-n:] *= ramp[::-1]
         return samples
 
-    async def play(self, channel: int, pcm_bytes: bytes) -> None:
+    async def play(self, channel: int, pcm_bytes: bytes) -> "asyncio.Event | None":
         if self._stream is None:
             if time.monotonic() - self._last_fail < self._REOPEN_BACKOFF_S:
                 return
@@ -100,8 +116,13 @@ class OutputMixer:
         ch = channel
         if ch != "all" and ch >= self._stream_channels:
             ch = 0
+        # Hand back a completion event so a single language can wait for its own clip
+        # to finish (see MixerChannel.play) without serializing other languages.
+        done = asyncio.Event()
         with self._clips_lock:
-            self._clips.append({"channel": ch, "samples": samples, "pos": 0})
+            self._clips.append({"channel": ch, "samples": samples, "pos": 0,
+                                "loop": asyncio.get_running_loop(), "done": done})
+        return done
 
     def is_down(self) -> bool:
         return self._failed
@@ -119,6 +140,8 @@ class OutputMixer:
                     pass
                 self._stream = None
             with self._clips_lock:
+                for c in self._clips:
+                    self._signal_done(c)  # don't leave a language's play() awaiting forever
                 self._clips.clear()
 
 
@@ -139,7 +162,13 @@ class MixerChannel:
         self._mixer._device = value
 
     async def play(self, pcm_bytes: bytes) -> None:
-        await self._mixer.play(self._channel, pcm_bytes)
+        # Wait for this clip to finish before returning, so the pipeline's playback
+        # loop never starts the next clip on this channel while the current one is
+        # still sounding (a language talking over itself). Other languages run as
+        # separate tasks on their own channels, so they keep overlapping freely.
+        done = await self._mixer.play(self._channel, pcm_bytes)
+        if done is not None:
+            await done.wait()
 
     def is_down(self) -> bool:
         return self._mixer.is_down()

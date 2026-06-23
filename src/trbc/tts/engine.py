@@ -13,15 +13,17 @@ class TTSEngine:
     """Local neural TTS via Piper (ONNX, on-CPU). No network round-trip, so there is
     no hang/stall class — synthesis is ~50-200ms, far faster than real time."""
 
-    _SPEED = 1.1  # >1 = faster cadence (pitch unchanged). Spanish is wordier than
-    # English; a slightly quicker cadence keeps playback near the source duration.
+    _SPEED = 1.1  # default cadence when none is given. >1 = faster (pitch unchanged).
+    # Spanish is wordier than English; a slightly quicker cadence keeps playback near
+    # the source duration. Other languages may want a different speed (set per-language).
 
-    def __init__(self, voice: str = "es_MX-ald-medium", models_dir: str = "models"):
+    def __init__(self, voice: str = "es_MX-ald-medium", models_dir: str = "models",
+                 speed: float = _SPEED):
         model_path = Path(models_dir) / f"{voice}.onnx"
         self._voice = PiperVoice.load(model_path)
         self.SAMPLE_RATE = self._voice.config.sample_rate  # 22050 for medium voices
         # length_scale is inverse speed (smaller = faster); pitch is left untouched.
-        self._syn_config = SynthesisConfig(length_scale=1.0 / self._SPEED)
+        self._syn_config = SynthesisConfig(length_scale=1.0 / speed)
         self._executor = ThreadPoolExecutor(max_workers=1)
         # Warm the ONNX graph so the first real synth isn't the slow (~440ms) one.
         try:

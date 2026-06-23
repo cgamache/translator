@@ -20,7 +20,6 @@ def test_derived_paths_live_under_app_dir(monkeypatch, tmp_path):
     assert paths.config_path() == tmp_path / "config.yaml"
     assert paths.prefs_path() == tmp_path / "prefs.json"
     assert paths.models_dir() == tmp_path / "models"
-    assert paths.transcripts_dir() == tmp_path / "transcripts"
     assert paths.models_dir().is_dir()  # dir paths are created
 
 

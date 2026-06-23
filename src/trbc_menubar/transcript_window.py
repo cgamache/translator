@@ -25,6 +25,10 @@ class TranscriptWindow:
         self._window = NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
             rect, mask, NSBackingStoreBuffered, False)
         self._window.setTitle_(self._title)
+        # Keep the window alive across a user close (red X). Default releasedWhenClosed
+        # would dealloc it while we still hold _window/_textview proxies, and poll()
+        # dereferences them every second -> use-after-free segfault.
+        self._window.setReleasedWhenClosed_(False)
         scroll = NSScrollView.alloc().initWithFrame_(rect)
         scroll.setHasVerticalScroller_(True)
         self._textview = NSTextView.alloc().initWithFrame_(rect)

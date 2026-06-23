@@ -21,6 +21,7 @@ languages:
     enabled: true
     output_device: BlackHole 16ch
     output_channel: 0
+    tts_speed: 1.2
   - code: fr
     name: French
     tts_voice: fr_FR-siwis-medium
@@ -36,3 +37,20 @@ translation: {model: claude-haiku-4-5}
     assert cfg.languages[0].output_channel == 0
     assert cfg.languages[1].output_channel == "all"
     assert not hasattr(cfg.audio, "output_device")
+    # Per-language TTS speed: explicit value loads; absent falls back to the default.
+    assert cfg.languages[0].tts_speed == 1.2
+    assert cfg.languages[1].tts_speed == 1.1
+    # transcripts_dir absent here -> default.
+    assert cfg.transcripts_dir == "~/Documents/translator"
+
+
+def test_loads_explicit_transcripts_dir(tmp_path):
+    p = _write(tmp_path, """
+environment: test
+audio: {input_device: Mic}
+transcripts_dir: ~/Documents/sermons
+languages: []
+stt: {model: small.en, language: en}
+translation: {model: claude-haiku-4-5}
+""")
+    assert load_config(p).transcripts_dir == "~/Documents/sermons"

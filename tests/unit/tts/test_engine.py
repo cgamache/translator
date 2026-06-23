@@ -41,3 +41,13 @@ async def test_speed_maps_to_inverse_length_scale_without_pitch_change():
 
     syn_config = MockVoice.load.return_value.synthesize.call_args.kwargs["syn_config"]
     assert syn_config.length_scale == pytest.approx(1.0 / TTSEngine._SPEED)
+
+
+async def test_explicit_speed_overrides_default_length_scale():
+    with patch("trbc.tts.engine.PiperVoice") as MockVoice:
+        MockVoice.load.return_value.config.sample_rate = 22050
+        MockVoice.load.return_value.synthesize.return_value = []
+        TTSEngine(speed=0.8)
+
+    syn_config = MockVoice.load.return_value.synthesize.call_args.kwargs["syn_config"]
+    assert syn_config.length_scale == pytest.approx(1.0 / 0.8)

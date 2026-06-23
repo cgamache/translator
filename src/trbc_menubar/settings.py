@@ -6,6 +6,14 @@ import yaml
 
 DEFAULT_PREFS = {"launch_at_login": False, "start_on_launch": False}
 
+DEFAULT_TRANSCRIPTS_DIR = "~/Documents/translator"
+
+
+def transcripts_dir(cfg: dict) -> Path:
+    """Configured transcripts folder, expanded to an absolute path. Does NOT create
+    it — the folder is only created when the pipeline starts."""
+    return Path(cfg.get("transcripts_dir") or DEFAULT_TRANSCRIPTS_DIR).expanduser()
+
 
 def load_prefs(path: Path) -> dict:
     prefs = dict(DEFAULT_PREFS)
@@ -58,6 +66,7 @@ def default_config() -> dict:
         },
         "stt": copy.deepcopy(NUMERIC_DEFAULTS["stt"]),
         "translation": copy.deepcopy(NUMERIC_DEFAULTS["translation"]),
+        "transcripts_dir": DEFAULT_TRANSCRIPTS_DIR,
         "languages": [],
     }
 
@@ -87,6 +96,7 @@ def list_translations(cfg: dict) -> list[dict]:
             "enabled": lang.get("enabled", True),
             "output_device": lang.get("output_device", ""),
             "output_channel": lang.get("output_channel", 0),
+            "tts_speed": lang.get("tts_speed", 1.1),
         })
     return out
 
@@ -96,11 +106,12 @@ def enabled_translations(cfg: dict) -> list[dict]:
 
 
 def add_translation(cfg, code, name, tts_voice, output_device, output_channel,
-                    enabled=True) -> dict:
+                    enabled=True, tts_speed=1.1) -> dict:
     cfg = copy.deepcopy(cfg)
     cfg.setdefault("languages", []).append({
         "code": code, "name": name, "tts_voice": tts_voice, "enabled": enabled,
         "output_device": output_device, "output_channel": output_channel,
+        "tts_speed": tts_speed,
     })
     return cfg
 
@@ -109,7 +120,8 @@ def set_translation(cfg, code, **changes) -> dict:
     cfg = copy.deepcopy(cfg)
     for lang in cfg.get("languages", []):
         if lang["code"] == code:
-            for key in ("name", "tts_voice", "enabled", "output_device", "output_channel"):
+            for key in ("name", "tts_voice", "enabled", "output_device",
+                        "output_channel", "tts_speed"):
                 if key in changes:
                     lang[key] = changes[key]
             break

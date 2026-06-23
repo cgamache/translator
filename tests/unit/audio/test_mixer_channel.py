@@ -4,7 +4,7 @@ from trbc.audio.mixer import MixerChannel
 
 async def test_play_forwards_to_mixer_with_channel():
     mixer = MagicMock()
-    mixer.play = AsyncMock()
+    mixer.play = AsyncMock(return_value=None)  # None = nothing to await (e.g. dropped)
     ch = MixerChannel(mixer, channel=3)
     await ch.play(b"pcm")
     mixer.play.assert_awaited_once_with(3, b"pcm")

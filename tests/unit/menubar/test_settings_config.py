@@ -43,3 +43,25 @@ def test_ensure_config_does_not_overwrite_existing(tmp_path):
     assert settings.read_config(p)["environment"] == "custom"
 
 
+def test_default_config_includes_transcripts_dir():
+    assert settings.default_config()["transcripts_dir"] == settings.DEFAULT_TRANSCRIPTS_DIR
+
+
+def test_transcripts_dir_defaults_and_expands(tmp_path):
+    from pathlib import Path
+    # Default when unset, expanded (no ~), and never created on resolve.
+    d = settings.transcripts_dir({})
+    assert d == (Path.home() / "Documents" / "translator")
+    assert not d.exists() or d.is_dir()  # we did not create it
+    # Honors an explicit configured path, expanding ~.
+    assert settings.transcripts_dir({"transcripts_dir": "~/foo/bar"}) == (
+        Path.home() / "foo" / "bar")
+    assert settings.transcripts_dir({"transcripts_dir": str(tmp_path)}) == tmp_path
+
+
+def test_transcripts_dir_does_not_create_folder(tmp_path):
+    target = tmp_path / "never_created"
+    settings.transcripts_dir({"transcripts_dir": str(target)})
+    assert not target.exists()
+
+

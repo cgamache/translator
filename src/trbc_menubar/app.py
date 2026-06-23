@@ -49,6 +49,10 @@ class TRBCApp(rumps.App):
     # --- menu construction ---------------------------------------------------------
 
     def _build_menu(self):
+        # rumps' `self.menu = [...]` setter APPENDS (calls Menu.update); it never
+        # clears. _build_menu runs on every toggle/launch, so without clearing first
+        # the whole menu stacks another copy each time. Clear, then rebuild.
+        self.menu.clear()
         self.menu = [
             rumps.MenuItem("Start", callback=self._start),
             rumps.MenuItem("Stop", callback=self._stop),
@@ -65,7 +69,7 @@ class TRBCApp(rumps.App):
         if self._transcripts is None:
             cfg = settings.read_config(paths.config_path())
             self._transcripts = TranscriptWindows(
-                paths.transcripts_dir(), settings.enabled_translations(cfg))
+                settings.transcripts_dir(cfg), settings.enabled_translations(cfg))
         for key in self._transcripts.keys():
             mi = rumps.MenuItem(self._transcripts.title(key),
                                 callback=lambda s, k=key: self._toggle_transcript(k))
@@ -120,7 +124,7 @@ class TRBCApp(rumps.App):
 
     def _open_settings(self, _):
         if self._settings_window is None:
-            self._settings_window = SettingsWindow()
+            self._settings_window = SettingsWindow.alloc().init()
         self._settings_window.show()
 
     def _set_key(self, _):
@@ -152,7 +156,7 @@ class TRBCApp(rumps.App):
             self._transcripts.close_all()
         cfg = settings.read_config(paths.config_path())
         self._transcripts = TranscriptWindows(
-            paths.transcripts_dir(), settings.enabled_translations(cfg))
+            settings.transcripts_dir(cfg), settings.enabled_translations(cfg))
         self._build_menu()
         self.title = RUNNING
 

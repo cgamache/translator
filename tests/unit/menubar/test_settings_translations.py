@@ -13,7 +13,22 @@ def test_add_translation_carries_device_and_channel():
     assert rows == [{
         "code": "es", "name": "Spanish", "tts_voice": "es_ES-sharvard-medium",
         "enabled": True, "output_device": "BlackHole 16ch", "output_channel": 0,
+        "tts_speed": 1.1,
     }]
+
+
+def test_add_and_set_translation_carry_tts_speed():
+    cfg = settings.add_translation(_base(), "hi", "Hindi", "hi_IN-x-medium",
+                                   "BlackHole 16ch", 0, tts_speed=0.9)
+    assert settings.list_translations(cfg)[0]["tts_speed"] == 0.9
+    cfg = settings.set_translation(cfg, "hi", tts_speed=1.3)
+    assert settings.list_translations(cfg)[0]["tts_speed"] == 1.3
+
+
+def test_list_translations_defaults_tts_speed_when_absent():
+    cfg = {"audio": {"input_device": "Mic"},
+           "languages": [{"code": "es", "name": "Spanish", "tts_voice": "v"}]}
+    assert settings.list_translations(cfg)[0]["tts_speed"] == 1.1
 
 
 def test_set_translation_updates_device_channel_voice():

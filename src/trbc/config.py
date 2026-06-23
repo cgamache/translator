@@ -12,6 +12,7 @@ class LanguageConfig:
     enabled: bool = True
     output_device: str | int = ""
     output_channel: int | str = 0  # int channel index, or "all" for every channel
+    tts_speed: float = 1.1  # >1 = faster cadence (pitch unchanged); per-language
 
 
 @dataclass
@@ -41,6 +42,7 @@ class AppConfig:
     languages: list[LanguageConfig]
     stt: STTConfig
     translation: TranslationConfig
+    transcripts_dir: str = "~/Documents/translator"
 
 
 def load_config(path: Path = Path("config.yaml")) -> AppConfig:
@@ -65,6 +67,7 @@ def load_config(path: Path = Path("config.yaml")) -> AppConfig:
             enabled=lang.get("enabled", True),
             output_device=lang.get("output_device", ""),
             output_channel=lang.get("output_channel", 0),
+            tts_speed=float(lang.get("tts_speed", 1.1)),
         )
         for lang in (data.get("languages") or [])
     ]
@@ -86,4 +89,5 @@ def load_config(path: Path = Path("config.yaml")) -> AppConfig:
         languages=languages,
         stt=stt,
         translation=translation,
+        transcripts_dir=data.get("transcripts_dir", "~/Documents/translator"),
     )

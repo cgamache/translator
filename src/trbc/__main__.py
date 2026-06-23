@@ -29,7 +29,9 @@ async def main(transcripts: bool = False) -> None:
     config = load_config(Path("config.yaml"))
 
     # Optional: append recognized English and each translation to text files.
-    transcript = TranscriptWriter() if transcripts else None
+    # The configured folder is created here (on start) — not when the path is set.
+    transcript = (TranscriptWriter(str(Path(config.transcripts_dir).expanduser()))
+                  if transcripts else None)
 
     # ~5s of 20ms mic frames. Big enough to absorb a burst of buffered frames when
     # the source resumes after a silence (the old 1s buffer overflowed there and
@@ -60,7 +62,7 @@ async def main(transcripts: bool = False) -> None:
     output_devices = []  # aligned with outputs; the devices to reconnect on SIGHUP
     for lang in enabled_languages:
         translator = Translator(target_language=lang.name, model=config.translation.model)
-        tts = TTSEngine(voice=lang.tts_voice)
+        tts = TTSEngine(voice=lang.tts_voice, speed=lang.tts_speed)
         output = MixerChannel(mixers[lang.output_device], lang.output_channel)
         outputs.append(output)
         output_devices.append(lang.output_device)
