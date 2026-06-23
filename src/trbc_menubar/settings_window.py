@@ -132,12 +132,16 @@ class SettingsWindow:
         scroll.setHasVerticalScroller_(True)
         scroll.setDocumentView_(self._tx_table)
         view.addSubview_(scroll)
-        add = NSButton.alloc().initWithFrame_(NSMakeRect(10, 20, 150, 28))
-        add.setTitle_("Add translation"); add.setTarget_(self); add.setAction_("addTranslation:")
-        view.addSubview_(add)
-        rm = NSButton.alloc().initWithFrame_(NSMakeRect(170, 20, 150, 28))
-        rm.setTitle_("Remove selected"); rm.setTarget_(self); rm.setAction_("removeTranslation:")
-        view.addSubview_(rm)
+        buttons = [
+            ("Add translation", "addTranslation:"),
+            ("Remove selected", "removeTranslation:"),
+            ("Edit selected…", "editTranslation:"),
+            ("Enable/Disable", "toggleEnableTranslation:"),
+        ]
+        for i, (title, action) in enumerate(buttons):
+            b = NSButton.alloc().initWithFrame_(NSMakeRect(10 + i * 150, 20, 145, 28))
+            b.setTitle_(title); b.setTarget_(self); b.setAction_(action)
+            view.addSubview_(b)
         return view
 
     def _build_voices(self):
@@ -295,6 +299,72 @@ class SettingsWindow:
                 settings.read_config(paths.config_path()), rows[row]["code"])
             settings.write_config(paths.config_path(), cfg)
             self._reload()
+
+    def editTranslation_(self, _sender):
+        row = self._tx_table.selectedRow()
+        rows = settings.list_translations(self._cfg)
+        if not (0 <= row < len(rows)):
+            self._alert("Select a translation to edit.")
+            return
+        current = rows[row]
+        code = current["code"]
+        # Language is fixed for an existing row (changing it = remove + add). Re-pick
+        # voice, device, and channel via the same guided flow.
+        voices = models.catalog_voices_for_code(self._catalog, code)
+        if not voices:
+            self._alert(f"No catalog voices found for {current['name']}.")
+            return
+        vi = self._choose("Voice", [v["id"] for v in voices])
+        if vi is None:
+            return
+        voice = voices[vi]
+        dev_channels = device_channel_counts()
+        devs = sorted(dev_channels)
+        di = self._choose("Output device", devs)
+        if di is None:
+            return
+        device = devs[di]
+        max_ch = dev_channels.get(device, 1)
+        channel_opts = ["Mono (all)"] + [str(i) for i in range(max_ch)]
+        ci = self._choose("Channel", channel_opts)
+        if ci is None:
+            return
+        channel = "all" if ci == 0 else int(channel_opts[ci])
+        cfg = settings.set_translation(
+            settings.read_config(paths.config_path()), code,
+            tts_voice=voice["id"], output_device=device, output_channel=channel)
+        installed = models.installed_voices(paths.models_dir()) | {voice["id"]}
+        try:
+            settings.validate_translations(cfg, installed, dev_channels)
+        except ValueError as e:
+            self._alert(str(e))
+            return
+        settings.write_config(paths.config_path(), cfg)
+        if not models.voice_present(paths.models_dir(), voice["id"]):
+            self._start_voice_download(voice["id"])
+        self._reload()
+
+    def toggleEnableTranslation_(self, _sender):
+        row = self._tx_table.selectedRow()
+        rows = settings.list_translations(self._cfg)
+        if not (0 <= row < len(rows)):
+            self._alert("Select a translation to enable or disable.")
+            return
+        current = rows[row]
+        new_enabled = not current["enabled"]
+        cfg = settings.set_translation(
+            settings.read_config(paths.config_path()), current["code"],
+            enabled=new_enabled)
+        # Only enabling needs validation (a disabled row can't break a running set).
+        if new_enabled:
+            installed = models.installed_voices(paths.models_dir())
+            try:
+                settings.validate_translations(cfg, installed, device_channel_counts())
+            except ValueError as e:
+                self._alert(str(e))
+                return
+        settings.write_config(paths.config_path(), cfg)
+        self._reload()
 
     # --- AppKit helpers -------------------------------------------------------
     def _alert(self, message):
