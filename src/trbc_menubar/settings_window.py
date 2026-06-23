@@ -1,6 +1,5 @@
 import threading
 import sounddevice as sd
-from pathlib import Path
 from AppKit import (
     NSAlert, NSApp, NSWindow, NSTabView, NSTabViewItem, NSView, NSTextField, NSButton,
     NSPopUpButton, NSTableView, NSTableColumn, NSScrollView, NSBackingStoreBuffered,
