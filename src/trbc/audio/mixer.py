@@ -19,10 +19,12 @@ class OutputMixer:
     _FADE_MS = 5
     _REOPEN_BACKOFF_S = 2.0
 
-    def __init__(self, num_channels: int, device=None, sample_rate: int = 22050):
+    def __init__(self, num_channels: int, device=None, sample_rate: int = 22050,
+                 fill_all: bool = False):
         self._num_channels = num_channels
         self._device = device
         self._src_rate = sample_rate
+        self._fill_all = fill_all
         self._stream: sd.OutputStream | None = None
         self._stream_rate = sample_rate
         self._stream_channels = num_channels
@@ -52,7 +54,9 @@ class OutputMixer:
             info = sd.query_devices(idx, "output")
             rate = int(info.get("default_samplerate") or self._src_rate)
             max_ch = max(int(info.get("max_output_channels") or self._num_channels), 1)
-            channels = min(self._num_channels, max_ch)
+            # When any routing on this device is "all" (mono → every channel), open the
+            # device's full channel count so "all" truly reaches every channel.
+            channels = max_ch if self._fill_all else min(self._num_channels, max_ch)
             stream = sd.OutputStream(samplerate=rate, channels=channels, device=idx,
                                      dtype="float32", callback=self._callback)
             stream.start()

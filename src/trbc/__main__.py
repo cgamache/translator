@@ -51,8 +51,9 @@ async def main(transcripts: bool = False) -> None:
     for device, members in groups.items():
         numbered = [ch for _, ch in members if ch != "all"]
         num_channels = (max(numbered) + 1) if numbered else 1
+        has_all = any(ch == "all" for _, ch in members)
         mixers[device] = OutputMixer(num_channels=num_channels, device=device,
-                                     sample_rate=22050)
+                                     sample_rate=22050, fill_all=has_all)
 
     pipelines = []
     outputs = []
