@@ -1,10 +1,12 @@
 PYTHON := .venv/bin/python
 PIP    := .venv/bin/pip
 PYTEST := .venv/bin/pytest
+DMGBUILD := .venv/bin/dmgbuild
 
-.PHONY: install dev dev-transcripts test test-all bench devices voices menubar
+.PHONY: install dev dev-transcripts test test-all bench devices voices menubar app dmg
 
 PIPER_VOICE := es_MX-ald-medium
+VERSION := $(shell $(PYTHON) -c "import sys; sys.path.insert(0,'src'); from trbc_menubar.__about__ import __version__; print(__version__)")
 
 install:
 	python3.12 -m venv .venv
@@ -38,3 +40,14 @@ devices:
 # Run the menu-bar control surface against the repo config/models (dev).
 menubar:
 	$(PYTHON) -m trbc_menubar
+
+# --- packaging (Phase 2a) ---------------------------------------------------
+# Build the .app bundle with py2app.
+app:
+	rm -rf build "dist/TRBC Translator.app"
+	$(PYTHON) setup_app.py py2app
+
+# Wrap the built .app in a styled DMG.
+dmg:
+	DMG_APP="dist/TRBC Translator.app" $(DMGBUILD) -s scripts/dmg_settings.py \
+		"TRBC Translator" "dist/TRBC-Translator-$(VERSION).dmg"
