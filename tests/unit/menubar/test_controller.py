@@ -64,3 +64,26 @@ def test_is_running_reflects_child_exit(tmp_path):
     c = Controller(spawn=MagicMock(return_value=proc), app_dir=tmp_path)
     c.start(env_extra={})
     assert c.is_running() is False
+
+
+def test_start_frozen_relaunches_bundle_in_pipeline_mode(tmp_path):
+    proc = make_proc()
+    spawn = MagicMock(return_value=proc)
+    c = Controller(spawn=spawn, app_dir=tmp_path, python="/Apps/TRBC.app/Contents/MacOS/TRBC",
+                   frozen=True)
+    c.start(env_extra={"ANTHROPIC_API_KEY": "sk-ant-1"})
+    cmd = spawn.call_args.kwargs["cmd"]
+    env = spawn.call_args.kwargs["env"]
+    assert cmd == ["/Apps/TRBC.app/Contents/MacOS/TRBC"]  # no -m trbc
+    assert env["TRBC_RUN_PIPELINE"] == "1"
+    assert env["TRBC_TRANSCRIPTS"] == "1"
+    assert env["ANTHROPIC_API_KEY"] == "sk-ant-1"  # key still injected
+
+
+def test_start_dev_mode_unchanged(tmp_path):
+    spawn = MagicMock(return_value=make_proc())
+    c = Controller(spawn=spawn, app_dir=tmp_path, python="/usr/bin/python3", frozen=False)
+    c.start(env_extra={})
+    cmd = spawn.call_args.kwargs["cmd"]
+    assert cmd == ["/usr/bin/python3", "-m", "trbc", "--transcripts"]
+    assert "TRBC_RUN_PIPELINE" not in spawn.call_args.kwargs["env"]
