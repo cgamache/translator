@@ -3,6 +3,7 @@ import threading
 import rumps
 
 from trbc_menubar import paths, keychain, settings, models
+from trbc_menubar.__about__ import __version__
 from trbc_menubar.controller import Controller
 from trbc_menubar.transcript_window import TranscriptWindows
 from trbc_menubar.settings_window import SettingsWindow
@@ -54,6 +55,8 @@ class TRBCApp(rumps.App):
         # the whole menu stacks another copy each time. Clear, then rebuild.
         self.menu.clear()
         self.menu = [
+            rumps.MenuItem(f"TRBC Translator {__version__}"),  # disabled (no callback)
+            None,
             rumps.MenuItem("Start", callback=self._start),
             rumps.MenuItem("Stop", callback=self._stop),
             None,

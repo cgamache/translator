@@ -103,3 +103,13 @@ def test_fmt_speed_matches_speed_options():
     assert _fmt_speed(1.1) == "1.1"
     assert _fmt_speed(1) == "1.0"
     assert _fmt_speed(1.1) in SPEED_OPTIONS
+
+
+def test_menu_shows_version(tmp_path, monkeypatch):
+    monkeypatch.setenv("TRBC_APP_DIR", str(tmp_path))
+    from trbc_menubar import keychain
+    monkeypatch.setattr(keychain, "has_key", lambda: False)  # no auto-start
+    from trbc_menubar.app import TRBCApp
+    from trbc_menubar.__about__ import __version__
+    app = TRBCApp()
+    assert f"TRBC Translator {__version__}" in app.menu  # rumps keys on item title
