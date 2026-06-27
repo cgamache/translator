@@ -42,9 +42,11 @@ menubar:
 	$(PYTHON) -m trbc_menubar
 
 # --- packaging (Phase 2a) ---------------------------------------------------
-# Build the .app bundle with py2app.
+# Build the .app bundle with py2app. Strip ad-hoc signatures off the bundled native
+# dylibs first so macholib can relocate them (see scripts/strip_signatures.sh).
 app:
 	rm -rf build "dist/TRBC Translator.app"
+	bash scripts/strip_signatures.sh .venv/lib/python3.12/site-packages
 	$(PYTHON) setup_app.py py2app
 
 # Wrap the built .app in a styled DMG.
