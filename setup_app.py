@@ -39,7 +39,11 @@ OPTIONS = {
     "packages": [
         "trbc", "trbc_menubar",
         "faster_whisper", "ctranslate2", "onnxruntime", "av", "piper",
-        "sounddevice", "anthropic", "rumps", "keyring", "numpy", "yaml", "dotenv",
+        # sounddevice loads libportaudio.dylib from _sounddevice_data by absolute
+        # path at import; that data package must stay UNZIPPED (a real file on disk)
+        # or dlopen fails with errno=20 inside python3xx.zip.
+        "sounddevice", "_sounddevice_data",
+        "anthropic", "rumps", "keyring", "numpy", "yaml", "dotenv",
     ],
     "includes": ["webrtcvad", "objc", "AppKit", "Foundation"],
 }
