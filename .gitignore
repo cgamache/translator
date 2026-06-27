@@ -13,3 +13,6 @@ models/
 transcripts/
 
 .superpowers/
+
+# Local runtime config (personal devices/languages); app seeds its own copy.
+config.yaml
