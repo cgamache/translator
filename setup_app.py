@@ -9,6 +9,15 @@ from trbc_menubar.__about__ import __version__
 # onnxruntime) nest deeply enough to blow the default limit. Raise it for the build.
 sys.setrecursionlimit(10000)
 
+SPARKLE_VERSION = "2.6.4"  # keep in sync with scripts/fetch_sparkle.sh
+SPARKLE_FRAMEWORK = f"build/sparkle/{SPARKLE_VERSION}/Sparkle.framework"
+
+# Sparkle appcast feed (served from the gh-pages branch via raw.githubusercontent).
+SU_FEED_URL = "https://raw.githubusercontent.com/cgamache/translator/gh-pages/appcast.xml"
+# EdDSA public key for verifying updates. Fill in with the value `make keys` prints
+# (Sparkle refuses updates without it); empty is fine until the first signed release.
+SU_PUBLIC_ED_KEY = ""
+
 
 class py2app(_py2app):
     """setuptools fills install_requires from pyproject [project].dependencies, but
@@ -34,7 +43,13 @@ OPTIONS = {
         "LSUIElement": True,           # menu-bar agent, no Dock tile
         "LSMinimumSystemVersion": "14.0",
         "NSHighResolutionCapable": True,
+        # Sparkle auto-update configuration.
+        "SUFeedURL": SU_FEED_URL,
+        "SUPublicEDKey": SU_PUBLIC_ED_KEY,
+        "SUEnableAutomaticChecks": True,
+        "SUScheduledCheckInterval": 86400,  # once a day
     },
+    "frameworks": [SPARKLE_FRAMEWORK],
     # Whole packages (with their data files and dylibs) py2app must bundle.
     "packages": [
         "trbc", "trbc_menubar",

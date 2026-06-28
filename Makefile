@@ -42,10 +42,14 @@ menubar:
 	$(PYTHON) -m trbc_menubar
 
 # --- packaging (Phase 2a) ---------------------------------------------------
+# Fetch + cache Sparkle.framework and its tools (idempotent).
+sparkle:
+	bash scripts/fetch_sparkle.sh
+
 # Build the .app bundle with py2app. Strip ad-hoc signatures off the bundled native
 # dylibs first so macholib can relocate them (see scripts/strip_signatures.sh).
-app:
-	rm -rf build "dist/TRBC Translator.app"
+app: sparkle
+	rm -rf "dist/TRBC Translator.app"
 	bash scripts/strip_signatures.sh .venv/lib/python3.12/site-packages
 	$(PYTHON) setup_app.py py2app
 
