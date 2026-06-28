@@ -1,4 +1,5 @@
 import logging
+import sys
 import threading
 import rumps
 
@@ -7,6 +8,7 @@ from trbc_menubar.__about__ import __version__
 from trbc_menubar.controller import Controller
 from trbc_menubar.transcript_window import TranscriptWindows
 from trbc_menubar.settings_window import SettingsWindow
+from trbc_menubar.updater import Updater
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +37,11 @@ class TRBCApp(rumps.App):
                          template=True, quit_button=None)
         _set_dock_icon()
         self._controller = Controller(app_dir=paths.app_data_dir())
+        # Sparkle auto-updates only run from the real app bundle (Info.plist carries
+        # the feed/key); starting it unbundled would just log a no-op.
+        self._updater = Updater()
+        if getattr(sys, "frozen", False):
+            self._updater.start()
         self._transcripts = None          # TranscriptWindows, built lazily / at launch
         self._settings_window = None
         self._phase = None            # None | "downloading" | "ready" | "failed"
@@ -64,8 +71,12 @@ class TRBCApp(rumps.App):
             rumps.MenuItem("Settings…", callback=self._open_settings),
             rumps.MenuItem("Set API Key…", callback=self._set_key),
             None,
+            rumps.MenuItem("Check for Updates…", callback=self._check_for_updates),
             rumps.MenuItem("Quit", callback=self._quit),
         ]
+
+    def _check_for_updates(self, _):
+        self._updater.check_for_updates()
 
     def _transcripts_menu(self):
         item = rumps.MenuItem("Transcripts")

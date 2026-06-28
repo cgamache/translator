@@ -113,3 +113,12 @@ def test_menu_shows_version(tmp_path, monkeypatch):
     from trbc_menubar.__about__ import __version__
     app = TRBCApp()
     assert f"TRBC Translator {__version__}" in app.menu  # rumps keys on item title
+
+
+def test_menu_has_check_for_updates(tmp_path, monkeypatch):
+    monkeypatch.setenv("TRBC_APP_DIR", str(tmp_path))
+    from trbc_menubar import keychain
+    monkeypatch.setattr(keychain, "has_key", lambda: False)
+    from trbc_menubar.app import TRBCApp
+    app = TRBCApp()
+    assert "Check for Updates…" in app.menu
