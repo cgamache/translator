@@ -54,3 +54,25 @@ stt: {model: small.en, language: en}
 translation: {model: claude-haiku-4-5}
 """)
     assert load_config(p).transcripts_dir == "~/Documents/sermons"
+
+
+def test_loads_input_channel(tmp_path):
+    p = _write(tmp_path, """
+environment: test
+audio: {input_device: Mic, input_channel: 4}
+languages: []
+stt: {model: small.en, language: en}
+translation: {model: claude-haiku-4-5}
+""")
+    assert load_config(p).audio.input_channel == 4
+
+
+def test_input_channel_defaults_to_zero(tmp_path):
+    p = _write(tmp_path, """
+environment: test
+audio: {input_device: Mic}
+languages: []
+stt: {model: small.en, language: en}
+translation: {model: claude-haiku-4-5}
+""")
+    assert load_config(p).audio.input_channel == 0

@@ -62,6 +62,7 @@ def default_config() -> dict:
         "environment": "production",
         "audio": {
             "input_device": system_default_input() or "",
+            "input_channel": 0,
             **copy.deepcopy(NUMERIC_DEFAULTS["audio"]),
         },
         "stt": copy.deepcopy(NUMERIC_DEFAULTS["stt"]),

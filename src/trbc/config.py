@@ -22,6 +22,7 @@ class AudioConfig:
     chunk_duration_ms: int = 3000
     silence_duration_ms: int = 700  # silence before flushing a chunk; longer = fuller sentences
     vad_aggressiveness: int = 2  # webrtcvad 0-3; higher = more frames judged non-speech
+    input_channel: int = 0  # 0-based channel to capture from a multi-channel input device
 
 
 @dataclass
@@ -57,6 +58,7 @@ def load_config(path: Path = Path("config.yaml")) -> AppConfig:
         chunk_duration_ms=audio_data.get("chunk_duration_ms", 3000),
         silence_duration_ms=audio_data.get("silence_duration_ms", 700),
         vad_aggressiveness=audio_data.get("vad_aggressiveness", 2),
+        input_channel=audio_data.get("input_channel", 0),
     )
 
     languages = [

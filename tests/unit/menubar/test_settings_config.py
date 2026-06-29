@@ -65,3 +65,7 @@ def test_transcripts_dir_does_not_create_folder(tmp_path):
     assert not target.exists()
 
 
+
+
+def test_default_config_seeds_input_channel():
+    assert settings.default_config()["audio"]["input_channel"] == 0
