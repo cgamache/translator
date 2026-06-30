@@ -78,3 +78,51 @@ def test_full_queue_drops_oldest_to_keep_newest(audio_config):
 
     remaining = [queue.get_nowait().tolist() for _ in range(queue.qsize())]
     assert remaining == [[3, 3], [4, 4]]  # newest two kept, oldest discarded
+
+
+def _multi_channel_config(channel, **kw):
+    return AudioConfig(input_device="Aggregate", sample_rate=16000,
+                       input_channel=channel, **kw)
+
+
+async def test_start_opens_selected_channel_plus_one():
+    cfg = _multi_channel_config(4)
+
+    def fake_query(device=None, kind=None):
+        info = {"name": "Aggregate", "max_input_channels": 8}
+        return [info] if device is None else info
+
+    with patch("sounddevice.query_devices", side_effect=fake_query), \
+         patch("sounddevice.InputStream") as Stream:
+        cap = AudioCapture(cfg, asyncio.Queue())
+        cap.start()
+    assert cap._channel == 4
+    assert Stream.call_args.kwargs["channels"] == 5  # open channels 0..4
+
+
+async def test_start_clamps_out_of_range_channel_to_zero():
+    cfg = _multi_channel_config(5)
+
+    def fake_query(device=None, kind=None):
+        info = {"name": "Aggregate", "max_input_channels": 2}
+        return [info] if device is None else info
+
+    with patch("sounddevice.query_devices", side_effect=fake_query), \
+         patch("sounddevice.InputStream") as Stream:
+        cap = AudioCapture(cfg, asyncio.Queue())
+        cap.start()
+    assert cap._channel == 0
+    assert Stream.call_args.kwargs["channels"] == 1
+
+
+async def test_callback_emits_only_the_selected_channel():
+    cfg = _multi_channel_config(2)
+    queue = asyncio.Queue()
+    cap = AudioCapture(cfg, queue)
+    cap._loop = asyncio.get_running_loop()
+    block = np.zeros((4, 3), dtype=np.float32)
+    block[:, 2] = 7.0  # only channel 2 carries signal
+    cap._callback(block, 4, None, None)
+    await asyncio.sleep(0)
+    np.testing.assert_array_equal(queue.get_nowait(),
+                                  np.full(4, 7.0, dtype=np.float32))

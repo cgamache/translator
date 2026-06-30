@@ -20,6 +20,7 @@ class AudioCapture:
         self._stream: sd.InputStream | None = None
         self._dropped = 0
         self._last_frame = 0.0  # monotonic time of the most recent input frame
+        self._channel = int(config.input_channel)  # 0-based; clamped in start()
 
     @property
     def queue(self) -> asyncio.Queue:
@@ -62,7 +63,7 @@ class AudioCapture:
             # call_soon_threadsafe is required: this callback runs in PortAudio's thread,
             # not the asyncio loop thread, and wakes the selector so the chunker's
             # await get() sees the frame promptly.
-            self._loop.call_soon_threadsafe(self._put_frame, indata.flatten())
+            self._loop.call_soon_threadsafe(self._put_frame, indata[:, self._channel].copy())
 
     def start(self) -> None:
         """Open the configured input device (resolving by name). Idempotent. Safe to
@@ -72,11 +73,19 @@ class AudioCapture:
         self._loop = asyncio.get_running_loop()
         with devices.audio_lock:
             device_idx = self._find_device(self._config.input_device)
+            max_in = int(sd.query_devices(device_idx).get("max_input_channels", 1) or 1)
+            channel = int(self._config.input_channel)
+            if channel < 0 or channel >= max_in:
+                logger.warning(
+                    "Input channel %d out of range for %r (%d input channel(s)); using channel 0",
+                    channel, self._config.input_device, max_in)
+                channel = 0
+            self._channel = channel
             block_size = int(self._config.sample_rate * self._BLOCK_DURATION_MS / 1000)
             stream = sd.InputStream(
                 device=device_idx,
                 samplerate=self._config.sample_rate,
-                channels=1,
+                channels=channel + 1,  # CoreAudio gives channels 0..channel; we slice the last
                 dtype="float32",
                 callback=self._callback,
                 blocksize=block_size,
