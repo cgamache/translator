@@ -3,12 +3,23 @@
     <channel>
         <title>TRBC Translator</title>
         <item>
+            <title>0.1.1</title>
+            <pubDate>Tue, 30 Jun 2026 09:50:32 -0500</pubDate>
+            <sparkle:version>0.1.1</sparkle:version>
+            <sparkle:shortVersionString>0.1.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/cgamache/translator/releases/download/v0.1.1/TRBC-Translator-0.1.1.dmg" length="161765667" type="application/octet-stream" sparkle:edSignature="uKrYcfd9DbncRF4GBPYrZ4Q4wgKA4DUa2xfI85ugdLhBOPJUJqmD5TiyIzVcDQoMJWXMgc04Yh5vejpkXBF7Dw=="/>
+            <sparkle:deltas>
+                <enclosure url="https://github.com/cgamache/translator/releases/download/v0.1.1/TRBC%20Translator0.1.1-0.1.0.delta" sparkle:deltaFrom="0.1.0" length="7596882" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="864560" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,en" sparkle:edSignature="n8ylD88KtCSVgC5NCcp0fn1rdLQ2vLLCsNI9CSqFy1XuP90GaKIGNJd1LulhsmokWvx+Mk6iUnLLiyHgOUinDQ=="/>
+            </sparkle:deltas>
+        </item>
+        <item>
             <title>0.1.0</title>
             <pubDate>Tue, 30 Jun 2026 09:18:31 -0500</pubDate>
             <sparkle:version>0.1.0</sparkle:version>
             <sparkle:shortVersionString>0.1.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/cgamache/translator/releases/download/v0.1.0/TRBC-Translator-0.1.0.dmg" length="161754557" type="application/octet-stream" sparkle:edSignature="LfpqVysCXPGrigGY56ng0jGYGSOPWO4QEE+513e+CpjyY9mRq8G4eW1e/kglEmnc7/JWEb3cPSB4V7Wcc3nYAA=="/>
+            <enclosure url="https://github.com/cgamache/translator/releases/download/v0.1.1/TRBC-Translator-0.1.0.dmg" length="161754557" type="application/octet-stream" sparkle:edSignature="LfpqVysCXPGrigGY56ng0jGYGSOPWO4QEE+513e+CpjyY9mRq8G4eW1e/kglEmnc7/JWEb3cPSB4V7Wcc3nYAA=="/>
         </item>
     </channel>
 </rss>
