@@ -16,7 +16,7 @@ SPARKLE_FRAMEWORK = f"build/sparkle/{SPARKLE_VERSION}/Sparkle.framework"
 SU_FEED_URL = "https://raw.githubusercontent.com/cgamache/translator/gh-pages/appcast.xml"
 # EdDSA public key for verifying updates. Fill in with the value `make keys` prints
 # (Sparkle refuses updates without it); empty is fine until the first signed release.
-SU_PUBLIC_ED_KEY = ""
+SU_PUBLIC_ED_KEY = "z+1RiKlZQ2eKMB/6Drmdim4pdsotm1/fLb5CYkOd0gI="
 
 
 class py2app(_py2app):
