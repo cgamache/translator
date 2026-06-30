@@ -1,8 +1,14 @@
-<?xml version="1.0" encoding="utf-8"?>
-<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
-  <channel>
-    <title>TRBC Translator Updates</title>
-    <description>Sparkle appcast for TRBC Translator.</description>
-    <language>en</language>
-  </channel>
+<?xml version="1.0" standalone="yes"?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>TRBC Translator</title>
+        <item>
+            <title>0.1.0</title>
+            <pubDate>Tue, 30 Jun 2026 09:18:31 -0500</pubDate>
+            <sparkle:version>0.1.0</sparkle:version>
+            <sparkle:shortVersionString>0.1.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/cgamache/translator/releases/download/v0.1.0/TRBC-Translator-0.1.0.dmg" length="161754557" type="application/octet-stream" sparkle:edSignature="LfpqVysCXPGrigGY56ng0jGYGSOPWO4QEE+513e+CpjyY9mRq8G4eW1e/kglEmnc7/JWEb3cPSB4V7Wcc3nYAA=="/>
+        </item>
+    </channel>
 </rss>
