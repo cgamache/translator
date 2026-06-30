@@ -1,4 +1,6 @@
 # tests/unit/menubar/test_settings_translations.py  (replace file contents)
+from Foundation import NSString
+
 from trbc_menubar import settings
 
 
@@ -54,3 +56,30 @@ def test_enabled_translations_filters():
     cfg = settings.add_translation(_base(), "es", "Spanish", "v1", "D", 0)
     cfg = settings.add_translation(cfg, "fr", "French", "v2", "D", 1, enabled=False)
     assert [t["code"] for t in settings.enabled_translations(cfg)] == ["es"]
+
+
+def test_add_translation_coerces_appkit_string_values(tmp_path):
+    """AppKit popup titles arrive as objc.pyobjc_unicode, which yaml.safe_dump
+    cannot serialize — add_translation must coerce them to plain str so
+    write_config persists instead of raising RepresenterError."""
+    voice = NSString.stringWithString_("es_MX-ald-medium")
+    device = NSString.stringWithString_("BlackHole 16ch")
+    cfg = settings.add_translation(_base(), "es_MX", "Spanish (Mexico)",
+                                   voice, device, "all")
+    row = settings.list_translations(cfg)[0]
+    assert type(row["tts_voice"]) is str and row["tts_voice"] == "es_MX-ald-medium"
+    assert type(row["output_device"]) is str and row["output_device"] == "BlackHole 16ch"
+    path = tmp_path / "config.yaml"
+    settings.write_config(path, cfg)  # must not raise
+    assert settings.read_config(path)["languages"][0]["tts_voice"] == "es_MX-ald-medium"
+
+
+def test_set_translation_coerces_appkit_string_values(tmp_path):
+    cfg = settings.add_translation(_base(), "es", "Spanish", "v", "D", 0)
+    cfg = settings.set_translation(
+        cfg, "es", tts_voice=NSString.stringWithString_("es_MX-claude-medium"),
+        output_device=NSString.stringWithString_("USB"))
+    row = settings.list_translations(cfg)[0]
+    assert type(row["tts_voice"]) is str and row["tts_voice"] == "es_MX-claude-medium"
+    assert type(row["output_device"]) is str and row["output_device"] == "USB"
+    settings.write_config(tmp_path / "c.yaml", cfg)  # must not raise

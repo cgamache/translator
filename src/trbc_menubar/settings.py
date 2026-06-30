@@ -106,13 +106,18 @@ def enabled_translations(cfg: dict) -> list[dict]:
     return [t for t in list_translations(cfg) if t["enabled"]]
 
 
+# Fields whose values arrive from AppKit popup titles as objc.pyobjc_unicode, which
+# yaml.safe_dump cannot serialize — coerce to plain str before they enter the config.
+_STR_FIELDS = ("code", "name", "tts_voice", "output_device")
+
+
 def add_translation(cfg, code, name, tts_voice, output_device, output_channel,
                     enabled=True, tts_speed=1.1) -> dict:
     cfg = copy.deepcopy(cfg)
     cfg.setdefault("languages", []).append({
-        "code": code, "name": name, "tts_voice": tts_voice, "enabled": enabled,
-        "output_device": output_device, "output_channel": output_channel,
-        "tts_speed": tts_speed,
+        "code": str(code), "name": str(name), "tts_voice": str(tts_voice),
+        "enabled": enabled, "output_device": str(output_device),
+        "output_channel": output_channel, "tts_speed": tts_speed,
     })
     return cfg
 
@@ -124,7 +129,8 @@ def set_translation(cfg, code, **changes) -> dict:
             for key in ("name", "tts_voice", "enabled", "output_device",
                         "output_channel", "tts_speed"):
                 if key in changes:
-                    lang[key] = changes[key]
+                    val = changes[key]
+                    lang[key] = str(val) if key in _STR_FIELDS else val
             break
     return cfg
 

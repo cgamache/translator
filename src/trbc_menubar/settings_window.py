@@ -332,7 +332,7 @@ class SettingsWindow(NSObject):
 
     def saveGeneral_(self, _sender):
         cfg = settings.read_config(paths.config_path())
-        cfg.setdefault("audio", {})["input_device"] = self._input_popup.titleOfSelectedItem() or ""
+        cfg.setdefault("audio", {})["input_device"] = str(self._input_popup.titleOfSelectedItem() or "")
         cfg.setdefault("audio", {})["input_channel"] = self._selected_index(self._input_channel_popup) or 0
         for (section, key), tf in self._g_fields.items():
             val = tf.stringValue()
