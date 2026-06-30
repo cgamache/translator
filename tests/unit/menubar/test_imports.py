@@ -122,3 +122,22 @@ def test_menu_has_check_for_updates(tmp_path, monkeypatch):
     from trbc_menubar.app import TRBCApp
     app = TRBCApp()
     assert "Check for Updates…" in app.menu
+
+
+def test_input_channel_popup_rebuilds_for_device(monkeypatch):
+    from AppKit import NSPopUpButton, NSMakeRect
+    from trbc_menubar import settings_window
+    from trbc_menubar.settings_window import SettingsWindow
+    monkeypatch.setattr(settings_window, "input_channel_counts", lambda: {"Dev": 8})
+    w = SettingsWindow.alloc().init()
+    w._build()
+    # Pretend "Dev" is the selected input device.
+    w._input_popup.removeAllItems()
+    w._input_popup.addItemsWithTitles_(["Dev"])
+    w._input_popup.selectItemWithTitle_("Dev")
+    w._rebuild_input_channels(4)
+    assert w._input_channel_popup.numberOfItems() == 8      # 0..7
+    assert w._selected_index(w._input_channel_popup) == 4   # pre-selected channel
+    # Out-of-range channel falls back to 0.
+    w._rebuild_input_channels(20)
+    assert w._selected_index(w._input_channel_popup) == 0

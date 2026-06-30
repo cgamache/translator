@@ -33,6 +33,11 @@ def input_devices() -> list[str]:
     return [d["name"] for d in sd.query_devices() if d["max_input_channels"] > 0]
 
 
+def input_channel_counts() -> dict[str, int]:
+    return {d["name"]: d["max_input_channels"]
+            for d in sd.query_devices() if d["max_input_channels"] > 0}
+
+
 def device_channel_counts() -> dict[str, int]:
     return {d["name"]: d["max_output_channels"]
             for d in sd.query_devices() if d["max_output_channels"] > 0}
@@ -92,6 +97,21 @@ class SettingsWindow(NSObject):
             self._refresh_device_cache()
             self._sync_input_popup()
         self._render_voices()
+
+    @objc.python_method
+    def _rebuild_input_channels(self, channel):
+        """Fill the input-channel popup with 0..N-1 for the currently selected input
+        device, pre-selecting `channel` if in range, else 0."""
+        name = self._input_popup.titleOfSelectedItem() or ""
+        max_in = max(int(input_channel_counts().get(name, 1)), 1)
+        opts = [str(i) for i in range(max_in)]
+        sel = channel if isinstance(channel, int) and 0 <= channel < max_in else 0
+        self._fill_popup(self._input_channel_popup, opts, sel)
+
+    def inputDeviceChanged_(self, _sender):
+        # New input device: keep the channel if the device still has it, else 0.
+        self._rebuild_input_channels(self._selected_index(self._input_channel_popup) or 0)
+        self.saveGeneral_(None)
 
     @objc.python_method
     def _refresh_device_cache(self):
@@ -156,8 +176,13 @@ class SettingsWindow(NSObject):
         self._input_popup = NSPopUpButton.alloc().initWithFrame_(NSMakeRect(180, y, 360, 26))
         # Auto-save on selection change (programmatic reselects in _reload/_sync do
         # not fire the action, so this only saves real user picks).
-        self._input_popup.setTarget_(self); self._input_popup.setAction_("saveGeneral:")
+        self._input_popup.setTarget_(self); self._input_popup.setAction_("inputDeviceChanged:")
         self._labeled(view, "Input device", y, self._input_popup)
+        y -= 36
+        self._input_channel_popup = NSPopUpButton.alloc().initWithFrame_(NSMakeRect(180, y, 120, 26))
+        self._input_channel_popup.setTarget_(self)
+        self._input_channel_popup.setAction_("saveGeneral:")  # auto-save on channel change
+        self._labeled(view, "Input channel", y, self._input_channel_popup)
         for key, label in [("sample_rate", "Sample rate"),
                            ("chunk_duration_ms", "Chunk ms"),
                            ("silence_duration_ms", "Silence ms"),
@@ -281,6 +306,7 @@ class SettingsWindow(NSObject):
         cur_in = cfg.get("audio", {}).get("input_device", "")
         if cur_in:
             self._input_popup.selectItemWithTitle_(cur_in)
+        self._rebuild_input_channels(cfg.get("audio", {}).get("input_channel", 0))
         for (section, key), tf in self._g_fields.items():
             tf.setStringValue_(str(cfg.get(section, {}).get(key, "")))
         self._transcripts_field.setStringValue_(
@@ -307,6 +333,7 @@ class SettingsWindow(NSObject):
     def saveGeneral_(self, _sender):
         cfg = settings.read_config(paths.config_path())
         cfg.setdefault("audio", {})["input_device"] = self._input_popup.titleOfSelectedItem() or ""
+        cfg.setdefault("audio", {})["input_channel"] = self._selected_index(self._input_channel_popup) or 0
         for (section, key), tf in self._g_fields.items():
             val = tf.stringValue()
             if key in ("sample_rate", "chunk_duration_ms", "silence_duration_ms",
