@@ -1,6 +1,7 @@
 import json
 import os
 import re
+from collections import Counter
 from pathlib import Path
 from urllib.request import urlopen
 
@@ -60,6 +61,7 @@ def list_catalog(loader=_default_loader) -> list[dict]:
             "id": vid,
             "language": meta["language"]["name_english"],
             "code": meta["language"]["code"],
+            "country": meta["language"].get("country_english", ""),
             "quality": meta.get("quality", ""),
             "size_bytes": onnx_bytes,
         })
@@ -141,14 +143,23 @@ def repair_voice(voice_id: str, models_dir: Path, progress_cb=None) -> None:
 
 def catalog_languages(catalog, exclude_codes=frozenset()) -> list[dict]:
     """Distinct {code, name} languages in the catalog, minus exclude_codes,
-    sorted by name. First display name seen for a code wins."""
-    seen = {}
+    sorted by name. When several distinct codes share an English name (e.g.
+    es_ES/es_MX/es_AR all 'Spanish'), the name is qualified by country so every
+    regional variant is selectable — otherwise identical names collapse in the
+    picker and only one variant is reachable. First entry seen for a code wins."""
+    seen = {}  # code -> {"name", "country"}
     for v in catalog:
         if v["code"] in exclude_codes or v["code"] in seen:
             continue
-        seen[v["code"]] = v["language"]
-    return sorted(({"code": c, "name": n} for c, n in seen.items()),
-                  key=lambda d: d["name"])
+        seen[v["code"]] = {"name": v["language"], "country": v.get("country", "")}
+    name_counts = Counter(info["name"] for info in seen.values())
+    out = []
+    for code, info in seen.items():
+        name = info["name"]
+        if name_counts[name] > 1 and info["country"]:
+            name = f"{name} ({info['country']})"
+        out.append({"code": code, "name": name})
+    return sorted(out, key=lambda d: d["name"])
 
 
 def catalog_voices_for_code(catalog, code) -> list[dict]:
